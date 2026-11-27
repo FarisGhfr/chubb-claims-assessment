@@ -8,8 +8,34 @@ public sealed record CreateClaimantCommand(CurrentUser User, CreateClaimantReque
 public sealed record SubmitClaimWorkflowCommand(CurrentUser User, SubmitClaimRequest Request) : IRequest<Outcome>;
 public sealed record PerformClaimActionCommand(CurrentUser User, Guid Id, ClaimActionRequest Request) : IRequest<Outcome>;
 
-public sealed class CreateClaimantHandler(IClaimsOperations service) : IRequestHandler<CreateClaimantCommand, Outcome> { public async Task<Outcome> Handle(CreateClaimantCommand c, CancellationToken ct) => await service.CreateClaimant(c.User, c.Request, ct); }
-public sealed class SubmitClaimWorkflowHandler(IClaimsOperations service) : IRequestHandler<SubmitClaimWorkflowCommand, Outcome> { public async Task<Outcome> Handle(SubmitClaimWorkflowCommand c, CancellationToken ct) => await service.SubmitClaim(c.User, c.Request, ct); }
+public sealed class CreateClaimantHandler(IClaimantProvisioner provisioner) : IRequestHandler<CreateClaimantCommand, Outcome>
+{
+    public async Task<Outcome> Handle(CreateClaimantCommand c, CancellationToken ct)
+    {
+        if (c.User.Role != "Officer") return Outcome.Forbidden();
+        if (string.IsNullOrWhiteSpace(c.Request.Username) || c.Request.Username.Trim().Length > 200 || string.IsNullOrWhiteSpace(c.Request.Name) || c.Request.Name.Trim().Length > 200) return Outcome.Invalid("Name and username are required (maximum 200 characters).");
+        var created = await provisioner.Create(c.User, c.Request.Username.Trim(), c.Request.Name.Trim(), ct);
+        return created is null ? Outcome.Conflict("Username already exists in this tenant.") : Outcome.Ok(created);
+    }
+}
+public sealed class SubmitClaimWorkflowHandler(IClaimSubmissionSessionFactory sessions) : IRequestHandler<SubmitClaimWorkflowCommand, Outcome>
+{
+    public async Task<Outcome> Handle(SubmitClaimWorkflowCommand c, CancellationToken ct)
+    {
+        if (c.User.Role != "Claimant") return Outcome.Forbidden();
+        await using var session = await sessions.Open(c.User, ct);
+        try
+        {
+            var extension = TenantFields.Validate(session.Schema, c.Request.ExtensionData);
+            var workloads = await session.OfficerWorkloads(ct);
+            var assigned = workloads.OrderBy(w => w.OpenCount).ThenBy(w => w.OfficerId).Select(w => (Guid?)w.OfficerId).FirstOrDefault();
+            var claim = Domain.Claim.Submit(c.User.UserId, c.Request.Type, c.Request.PolicyNumber, c.Request.IncidentDate, c.Request.Description, c.Request.EstimatedLoss, c.Request.Currency, extension, assigned);
+            await session.SaveAndCommit(claim, new(claim.Id, c.User.UserId, "Submitted", null, assigned, DateTimeOffset.UtcNow), ct);
+            return Outcome.Created($"/api/claims/{claim.Id}", ClaimantClaim.From(claim));
+        }
+        catch (ArgumentException e) { return Outcome.Invalid(e.Message); }
+    }
+}
 public sealed class PerformClaimActionHandler(IClaimActionSessionFactory sessions) : IRequestHandler<PerformClaimActionCommand, Outcome>
 {
     public async Task<Outcome> Handle(PerformClaimActionCommand command, CancellationToken ct)

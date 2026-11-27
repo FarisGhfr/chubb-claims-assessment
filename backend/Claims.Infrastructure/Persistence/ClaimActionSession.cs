@@ -5,14 +5,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Claims.Infrastructure;
 
-public sealed class ClaimActionSessionFactory(string connection) : IClaimActionSessionFactory
+public sealed class ClaimActionSessionFactory(TenantDbFactory factory) : IClaimActionSessionFactory
 {
     public async Task<IClaimActionSession> Open(CurrentUser user, CancellationToken ct)
     {
-        var options = new DbContextOptionsBuilder<ClaimsDbContext>().UseSqlServer(connection).Options;
-        await using var shared = new ClaimsDbContext(options, "my");
-        var tenant = await shared.Tenants.AsNoTracking().SingleAsync(t => t.Id == user.TenantId, ct);
-        return new ClaimActionSession(new ClaimsDbContext(options, tenant.Schema), user.TenantId);
+        return new ClaimActionSession(await factory.Open(user.TenantId, ct), user.TenantId);
     }
 }
 

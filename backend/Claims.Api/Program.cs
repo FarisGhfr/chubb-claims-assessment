@@ -6,7 +6,6 @@ using Claims.Application.Authentication;
 using Claims.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,9 +15,14 @@ if (Encoding.UTF8.GetByteCount(secret) < 32) throw new InvalidOperationException
 var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddSingleton(key);
-builder.Services.AddScoped<IAuthenticationService>(sp => new AuthenticationService(connection, key, sp.GetRequiredService<IPasswordHasher<AppUser>>()));
-builder.Services.AddScoped<IClaimsOperations>(sp => new ClaimsOperations(connection, sp.GetRequiredService<IPasswordHasher<AppUser>>(), sp.GetRequiredService<MediatR.IMediator>()));
-builder.Services.AddScoped<IClaimActionSessionFactory>(_ => new ClaimActionSessionFactory(connection));
+builder.Services.AddSingleton(new TenantDbFactory(connection));
+builder.Services.AddScoped<IIdentityStore, IdentityStore>();
+builder.Services.AddSingleton<IPasswordSecurity, PasswordSecurity>();
+builder.Services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
+builder.Services.AddScoped<IClaimReadStore, ClaimReadStore>();
+builder.Services.AddScoped<IClaimSubmissionSessionFactory, ClaimSubmissionSessionFactory>();
+builder.Services.AddScoped<IClaimActionSessionFactory, ClaimActionSessionFactory>();
+builder.Services.AddScoped<IClaimantProvisioner, ClaimantProvisioner>();
 builder.Services.AddControllers();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -27,8 +31,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     o.Events = new JwtBearerEvents { OnTokenValidated = async ctx =>
     {
         if (!Guid.TryParse(ctx.Principal?.FindFirstValue("sub"), out var userId) || !Guid.TryParse(ctx.Principal?.FindFirstValue("tenant"), out var tenantId)) { ctx.Fail("Invalid identity."); return; }
-        await using var db = CreateDb(connection, "my");
-        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId && u.TenantId == tenantId && u.IsActive);
+        var identities = ctx.HttpContext.RequestServices.GetRequiredService<IIdentityStore>();
+        var user = await identities.FindActive(userId, tenantId, ctx.HttpContext.RequestAborted);
         if (user is null || user.Role != ctx.Principal?.FindFirstValue("role") || user.TokenVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) != ctx.Principal?.FindFirstValue("ver")) ctx.Fail("Identity is no longer active.");
         else if (user.MustChangePassword && !ctx.HttpContext.Request.Path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase)) ctx.Fail("Password change required.");
     }};
@@ -54,5 +58,3 @@ app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapControllers();
 app.Run();
-
-static ClaimsDbContext CreateDb(string connection, string schema) => new(new DbContextOptionsBuilder<ClaimsDbContext>().UseSqlServer(connection).Options, schema);

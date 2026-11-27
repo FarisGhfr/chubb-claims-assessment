@@ -69,7 +69,7 @@ Open `http://localhost:4200`. Select the country and sign in as its seeded offic
 
 ## Tests and known gaps
 
-Run `dotnet test ChubbClaims.slnx`, `npm test -- --watch=false` in `frontend`, and `npm run build`. `backend/Claims.Tests/integration.ps1` creates a uniquely named SQL Server test database and tests the API; it leaves that database in place for inspection. It uses Windows Authentication and `localhost` and prints the database name. Remove test databases manually when no longer needed.
+Run `dotnet test ChubbClaims.slnx`, `npm test -- --watch=false` in `frontend`, and `npm run build`. `backend/Claims.Tests/integration.ps1` creates a uniquely named SQL Server test database, tests the API, and removes the database in a `finally` block, including when a test fails. It uses Windows Authentication and `localhost`. If cleanup fails, the script reports the database name for manual removal.
 
 Important remaining work includes full CQRS/handler separation; robust migration orchestration across tenant schemas; exhaustive tenant isolation, assignment-concurrency, rate-limit and authorization tests; a production identity provider, HTTPS, secure configuration, account recovery and lockout; deployment and monitoring; and a full accessibility and security review. Schema separation does not by itself provide independent database security: all requests currently use one database connection identity. Validate the supplied assumptions with the business before production.
 

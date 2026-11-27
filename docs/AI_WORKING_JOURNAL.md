@@ -33,5 +33,6 @@
 - Integration testing exposed an audit insertion order bug and a stale-update status issue. Corrected the EF relationship and concurrency check and repeated the tests successfully. Added domain and UI tests and checked package vulnerability reports.
 - Chose deterministic officer-ID tie-breaking for the initial least-workload implementation; round robin was discussed but not explicitly selected. Documented this and other remaining limitations in the README.
 - The AI-generated implementation has not received an independent security review. CQRS/mediator is implemented only for claim submission; remaining endpoints still need refactoring. Production deployment, broader security testing and complete migration management remain future work. The candidate must review and understand the code before submission.
+- Requested that test databases always be cleaned up and that subsequent enhancements or fixes use new commits. Updated the integration script to remove the database it creates in a finally block, and removed databases left by earlier test runs.
 
 This journal records the discussion so far. Continue adding requests, accepted suggestions, challenges, overrides, and reasons as development progresses; the user remains responsible for reviewing the submitted work.

@@ -4,8 +4,12 @@ if (-not (Test-Path $dotnet)) { $dotnet = 'dotnet' }
 $dbName = 'ChubbClaimsTest_' + [Guid]::NewGuid().ToString('N').Substring(0, 12)
 $existing = sqlcmd -S localhost -E -C -h -1 -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM sys.databases WHERE name = N'$dbName'"
 if (($existing | Out-String).Trim() -ne '0') { throw 'Integration test database already exists; refusing to overwrite it.' }
+$createdDatabase = $false
+$process = $null
+try {
 sqlcmd -S localhost -E -C -b -Q "CREATE DATABASE [$dbName]"
 if ($LASTEXITCODE -ne 0) { throw 'Database creation failed.' }
+$createdDatabase = $true
 sqlcmd -S localhost -E -C -b -d $dbName -i database/001_initial.sql | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Database setup failed.' }
 $connection = "Server=localhost;Database=$dbName;Integrated Security=true;TrustServerCertificate=true"
@@ -32,7 +36,6 @@ function Call-Api([string]$path, [string]$method = 'GET', $body = $null, [string
     return @{ Status = [int]$response.StatusCode; Data = $parsed }
 }
 function Expect($response, [int]$status, [string]$description) { if ($response.Status -ne $status) { throw "$description expected HTTP $status, got $($response.Status)." }; Write-Output "PASS $description" }
-try {
     $ready = $false
     for ($i = 0; $i -lt 30; $i++) { try { if ((Call-Api '/health').Status -eq 200) { $ready = $true; break } } catch {}; Start-Sleep -Milliseconds 300 }
     if (-not $ready) { throw 'API failed to start; check temporary log files.' }
@@ -56,7 +59,12 @@ try {
     $decision = Call-Api "/api/claims/$($claim.Data.id)/action" 'POST' @{action='approve';version=$review.Data.version;amount=800;note='Approved'} $my.Data.accessToken; Expect $decision 200 'Officer approves claim'
     $summary = Call-Api '/api/claims/summary' 'GET' $null $my.Data.accessToken; Expect $summary 200 'Tenant workload summary'
 } finally {
-    if (-not $process.HasExited) { Stop-Process -Id $process.Id }
+    if ($null -ne $process -and -not $process.HasExited) { Stop-Process -Id $process.Id; $process.WaitForExit() }
     Remove-Item Env:CLAIMS_SETUP_CONNECTION, Env:ConnectionStrings__Claims, Env:Jwt__SigningKey -ErrorAction SilentlyContinue
+    if ($createdDatabase) {
+        if ($dbName -notmatch '^ChubbClaimsTest_[0-9a-f]{12}$') { throw 'Unexpected test database name; refusing cleanup.' }
+        sqlcmd -S localhost -E -C -b -d master -Q "DROP DATABASE [$dbName]"
+        if ($LASTEXITCODE -ne 0) { throw "Could not remove integration test database $dbName; remove it manually." }
+        Write-Output "Removed integration test database $dbName."
+    }
 }
-Write-Output "Integration test database $dbName retained for inspection; remove it manually when no longer needed."

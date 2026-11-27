@@ -58,7 +58,7 @@ public static class ClaimRoutes
                 db.Claims.Add(claim);
                 db.Audit.Add(Audit(claim.Id, principal, "Submitted", null, officer));
                 await db.SaveChangesAsync(); await tx.CommitAsync();
-                return Results.Created($"/api/claims/{claim.Id}", claim);
+                return Results.Created($"/api/claims/{claim.Id}", ClaimantClaim.From(claim));
             }
             catch (ArgumentException e) { return Results.BadRequest(new { error = e.Message }); }
         });
@@ -76,7 +76,8 @@ public static class ClaimRoutes
             query = sort switch { "oldest" => query.OrderBy(c => c.SubmittedAt).ThenBy(c => c.Id), "amount" => query.OrderByDescending(c => c.EstimatedLoss).ThenBy(c => c.Id), _ => query.OrderByDescending(c => c.SubmittedAt).ThenBy(c => c.Id) };
             var actualPage = Math.Clamp(page ?? 1, 1, 100000); var size = Math.Clamp(pageSize ?? 20, 1, 100);
             var items = await query.Skip((actualPage - 1) * size).Take(size).ToListAsync();
-            return Results.Ok(new { items, total, page = actualPage, pageSize = size });
+            object visibleItems = IsRole(principal, "Claimant") ? items.Select(ClaimantClaim.From).ToList() : items;
+            return Results.Ok(new { items = visibleItems, total, page = actualPage, pageSize = size });
         });
         group.MapGet("/{id:guid}", async (Guid id, ClaimsPrincipal principal) =>
         {
@@ -86,7 +87,8 @@ public static class ClaimRoutes
             if (!IsRole(principal, "Claimant") && !IsRole(principal, "Officer")) return Results.Forbid();
             var audit = await db.Audit.AsNoTracking().Where(a => a.ClaimId == id).OrderBy(a => a.At).ToListAsync();
             object history = IsRole(principal, "Officer") ? audit : audit.Where(a => a.Action is "Submitted" or "ReviewStarted" or "Approved" or "Rejected").Select(a => new { a.Action, a.At }).ToList();
-            return Results.Ok(new { claim, history });
+            object visibleClaim = IsRole(principal, "Claimant") ? ClaimantClaim.From(claim) : claim;
+            return Results.Ok(new { claim = visibleClaim, history });
         });
         group.MapPost("/{id:guid}/action", async (Guid id, ClaimAction input, ClaimsPrincipal principal) =>
         {
@@ -138,3 +140,8 @@ public static class ClaimRoutes
 public record SubmitClaim(ClaimType Type, string PolicyNumber, DateOnly IncidentDate, string Description, decimal EstimatedLoss, string Currency, JsonElement ExtensionData);
 public record ClaimAction(string Action, string Version, Guid? OfficerId, decimal? Amount, string? Note);
 public record CreateClaimant(string Username, string Name);
+// Claimants receive their own claim data, without internal assignment, actor IDs or concurrency tokens.
+public sealed record ClaimantClaim(Guid Id, string Reference, ClaimType Type, string PolicyNumber, DateOnly IncidentDate, string Description, decimal EstimatedLoss, string Currency, string ExtensionData, ClaimStatus Status, DateTimeOffset SubmittedAt, decimal? ApprovedAmount, string? DecisionNote)
+{
+    public static ClaimantClaim From(Claims.Domain.Claim c) => new(c.Id, c.Reference, c.Type, c.PolicyNumber, c.IncidentDate, c.Description, c.EstimatedLoss, c.Currency, c.ExtensionData, c.Status, c.SubmittedAt, c.ApprovedAmount, c.DecisionNote);
+}

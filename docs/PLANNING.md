@@ -64,4 +64,10 @@ stateDiagram-v2
 - Created the six schemas with `database/001_initial.sql`. The initial database has no demo officers until the setup command is run; setup prints temporary passwords once.
 - Implemented the core demo workflow, local identity and first-password change, tenant-scoped claims, least-workload assignment, officer reassignment, audit, summary and UI. Claim submission uses a mediator command; other routes are not yet fully separated into CQRS handlers. See README for limitations.
 - Unit and integration checks have passed, including tenant isolation and stale update protection. Integration tests create separate SQL databases and clean them up after the run; they do not modify the main development database.
-- Git author configured locally as the detected GitHub username with the corresponding GitHub no-reply address; no remote repository has been created or pushed.
+- Git author was initially set to the wrong credential-helper account, then corrected to `FarisGhfr` at the user's request. Existing local commit attribution was corrected before the private repository was created.
+
+## Security and tenant isolation review
+
+- Corrected Git identity to `FarisGhfr` at the user's request and pushed the repository privately. Authentication is now the default for endpoints, except explicit anonymous endpoints. API responses are marked no-store and claimant responses omit internal assignment and actor IDs and concurrency tokens.
+- Added integration checks for anonymous access, claimant permissions, same-tenant claimant ownership, cross-tenant read and update, token signature tampering, forced password change and login throttling. Dummy password-hash verification reduces a login timing signal for unknown accounts.
+- This is targeted verification, not a security certification. Database permissions, HTTPS deployment, account lockout, independent assessment, and broader negative and concurrency testing remain open; see README.

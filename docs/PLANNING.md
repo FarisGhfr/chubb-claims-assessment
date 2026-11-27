@@ -58,6 +58,10 @@ stateDiagram-v2
 - Time-box and prioritise work: the requested production-oriented scope may exceed the user's one-hour goal. Make omissions explicit rather than implying production readiness.
 - Six markets are user-selected demo tenants, not confirmed by the assessment as Chubb's actual market list.
 
-## Next step
+## Implementation progress — 27 November 2026
 
-Accelerate planning at the user's request. Most recent agreement: the officer summary covers the whole officer's tenant, never other countries.
+- User approved implementation with security and isolation first. Installed a local .NET 10 SDK, scaffolded Angular 22.3, and created the dedicated `ChubbClaims` database. The supplied `localhost\MSSQLSERVER` connection did not work; default instance `localhost` works with Windows Authentication.
+- Created the six schemas with `database/001_initial.sql`. The initial database has no demo officers until the setup command is run; setup prints temporary passwords once.
+- Implemented the core demo workflow, local identity and first-password change, tenant-scoped claims, least-workload assignment, officer reassignment, audit, summary and UI. Claim submission uses a mediator command; other routes are not yet fully separated into CQRS handlers. See README for limitations.
+- Unit and integration checks have passed, including tenant isolation and stale update protection. Integration tests create separate SQL databases retained for inspection; they do not modify the main development database.
+- Git author configured locally as the detected GitHub username with the corresponding GitHub no-reply address; no remote repository has been created or pushed.

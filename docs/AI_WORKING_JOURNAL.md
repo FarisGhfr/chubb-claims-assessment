@@ -25,4 +25,13 @@
 - Accepted the proposed officer workload columns, status and assignee filters including unassigned claims, sorting, and pagination.
 - Clarified that the summary covers the officer's whole country/tenant, not other countries, and requested a faster planning pace.
 
+## Implementation — 27 November 2026
+
+- Authorized implementation prioritising security and tenant isolation, then the claims workflow, UI and tests. The initial SQL Server name failed, but the default instance at `localhost` was reachable with Windows Authentication.
+- Installed .NET 10 locally and selected Angular 22.3.0 after checking the current registry. Created a dedicated development database and included a setup script; an early SQL syntax error was fixed and the script was rerun successfully.
+- Implemented signed short-lived JWTs, Identity password hashing, mandatory password changes and token invalidation, tenant-scoped data access, claim workflows, audit, assignment and a basic Angular UI. Added the SQL application lock to serialize claim submission assignment and rowversion to detect stale claim edits.
+- Integration testing exposed an audit insertion order bug and a stale-update status issue. Corrected the EF relationship and concurrency check and repeated the tests successfully. Added domain and UI tests and checked package vulnerability reports.
+- Chose deterministic officer-ID tie-breaking for the initial least-workload implementation; round robin was discussed but not explicitly selected. Documented this and other remaining limitations in the README.
+- The AI-generated implementation has not received an independent security review. CQRS/mediator is implemented only for claim submission; remaining endpoints still need refactoring. Production deployment, broader security testing and complete migration management remain future work. The candidate must review and understand the code before submission.
+
 This journal records the discussion so far. Continue adding requests, accepted suggestions, challenges, overrides, and reasons as development progresses; the user remains responsible for reviewing the submitted work.

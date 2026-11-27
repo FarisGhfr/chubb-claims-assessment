@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/Claims.Api/Claims.Api.csproj" />
+    <Project Path="backend/Claims.Application/Claims.Application.csproj" />
+    <Project Path="backend/Claims.Domain/Claims.Domain.csproj" />
+    <Project Path="backend/Claims.Infrastructure/Claims.Infrastructure.csproj" />
+    <Project Path="backend/Claims.Setup/Claims.Setup.csproj" />
+    <Project Path="backend/Claims.Tests/Claims.Tests.csproj" />
+  </Folder>
+</Solution>

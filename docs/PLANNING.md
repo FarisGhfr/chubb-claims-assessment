@@ -1,0 +1,63 @@
+# Claims platform planning
+
+## Assessment and working approach
+
+- Source: Chubb APAC Engineering Fullstack Developer take-home brief in the user's Downloads folder.
+- Submission: 28 November 2026 at 3:00 pm Malaysia time. The brief targets 2–3 hours and caps work at 5 hours; the user aims to finish in under one hour.
+- Work one decision at a time and use diagrams to explain choices. Prioritise backend quality; be candid about what is implemented and what remains.
+- Deliverables include a locally runnable application, meaningful Git history, an AI working journal, and a panel walkthrough. The brief requires Angular and C#/.NET or Java; the user selected Angular and .NET 10.
+
+## Agreed scope and architecture
+
+- Latest Angular at implementation time, .NET 10 backend, SQL Server, and Entity Framework Core. Verify current tooling and versions before implementation.
+- Use a locally installed SQL Server and include a database setup `.sql` script and instructions in the repository; no Docker requirement. Verify setup against a fresh database. Development access may use Windows Authentication; the application server will use SQL Server credentials supplied through secure external configuration, not committed secrets. Exact connection details remain to be established.
+- The initial setup script creates all six tenant schemas and baseline tables. Version subsequent database changes and avoid destructive reinitialization of existing data.
+- Production-oriented backend: Clean Architecture, CQRS and mediator, signed JWT, role-based access control, rate limiting, pagination, sorting, and filtering. Implementation details and production limitations remain to be designed.
+- A local token issuer for the demonstration; document the limitations and a path to an external identity provider. Do not include sensitive data in tokens.
+- Use short-lived access tokens without refresh tokens initially; users sign in again after expiry. Token lifetime and revocation limitations remain to be defined.
+- One country is one tenant, an assumption based on the brief's six markets, not a verified fact about Chubb. Tenants: Malaysia (`my`), Singapore (`sg`), Cambodia (`kh`), Indonesia (`id`), Philippines (`ph`), Thailand (`th`). Each has a SQL Server schema. A shared user-to-tenant mapping determines tenant access. Schema names must be resolved from trusted server-side tenant records.
+- Each user belongs to one tenant. Officers access only their own tenant's claims and claimant profiles; all officers in a tenant can review and decide its claims. Claimants can access only their own claims. No cross-country officer access.
+- Users select their country at login. Verify account membership server-side before issuing a token.
+
+## Claim workflow and data
+
+```mermaid
+stateDiagram-v2
+    [*] --> Submitted: Claimant submits
+    Submitted --> InReview: Officer starts review
+    InReview --> Approved: Officer approves
+    InReview --> Rejected: Officer rejects
+```
+
+- Common submission fields: motor or property, policy number, incident date, description, estimated loss amount and currency. Generate claim reference; record claimant and submission time.
+- Malaysia requires additional claimant phone number and incident location. Other five tenants use common fields. Configure market-specific fields and enforce rules on the backend as well as presenting them in Angular. Storage and configuration details remain open.
+- Tenant field rules are developer-managed configuration in the initial version; an administration interface is future work.
+- Store configured tenant-specific claim answers in validated JSON extension data; keep common fields in normal columns. Consider dedicated columns or indexes for extension fields that later require frequent search or reporting.
+- Approval requires a settlement amount; decision note optional. Rejection requires a reason. Record deciding officer and time; make decision visible to claimant. Approval is not payment. Approved/rejected are terminal in the initial workflow.
+- On submission, automatically assign the claim to an eligible active officer in the same tenant with the fewest open claims. Submitted and In Review count as open; Approved and Rejected do not. All officers in the tenant retain permission to review and decide claims. If no active officer is available, accept the claim as Submitted and unassigned, visible in the officer workload. Tie-breaking, concurrent assignment, and how an unassigned claim is subsequently picked up remain to be decided and tested; round-robin tie-breaking was suggested but not agreed.
+- Officers can assign unassigned claims to themselves or assign claims to other eligible officers in the same tenant. Officers can reassign Submitted or In Review claims; record the previous and new officer, actor, and time in the audit trail. Assignment alone does not start review. Target eligibility needs precise implementation.
+- Use optimistic concurrency for claim updates. Reject stale updates with a clear conflict response so the user can reload and review the current claim; test competing changes. This does not by itself resolve concurrent least-workload assignment across multiple claims.
+- Display currency like `MYR 10,000.00`; store amount and currency separately. Group estimated open exposure by currency; it is an operational estimate, not a full actuarial reserve. Confirm precise definitions and currency rules during design.
+- Officer summary includes all officers' claims within the signed-in officer's country/tenant only: open and unassigned counts and estimated open exposure grouped by currency. Open means Submitted or In Review. Never aggregate across tenants for officers.
+- Officer workload list displays claim reference, type, status, submission date, assigned officer, estimated loss and currency; supports status and assigned-officer filters (including unassigned), sorting, and pagination.
+- Audit important claim actions with actor, action, and timestamp; no passwords or tokens in audit records or logs.
+- Officers see the full audit timeline for claims in their tenant. Claimants see a simplified history of their own claim and its decisions; the exact fields exposed still need definition.
+
+## Claimant onboarding
+
+- Identity records and tenant membership in a shared schema; tenant-specific claimant profiles and claims in the tenant schema.
+- An officer creates claimants only within their tenant. Generate a strong temporary password, display it once, and assume the officer provides credentials outside the system. No email flow initially.
+- Force a password change before the claimant may use claim endpoints, enforced by the backend. Store only salted password hashes using ASP.NET Core Identity's proven password-hashing implementation; never log credentials.
+- Create one development demo officer per tenant through local setup. Officer administration is future work. Keep demo credentials out of production.
+
+## Open design and implementation questions
+
+- Configuration model for tenant-specific fields, validation and storage, and how migrations are applied across common and tenant-specific schemas.
+- Secure local SQL Server connection setup; never commit secrets. Authentication/token revocation, first-login enforcement, and tenant isolation details.
+- Exact role policies, API contract, pagination/sorting/filtering rules, exposure definition, audit detail and testing strategy.
+- Time-box and prioritise work: the requested production-oriented scope may exceed the user's one-hour goal. Make omissions explicit rather than implying production readiness.
+- Six markets are user-selected demo tenants, not confirmed by the assessment as Chubb's actual market list.
+
+## Next step
+
+Accelerate planning at the user's request. Most recent agreement: the officer summary covers the whole officer's tenant, never other countries.

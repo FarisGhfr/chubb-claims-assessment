@@ -71,3 +71,9 @@ stateDiagram-v2
 - Corrected Git identity to `FarisGhfr` at the user's request and pushed the repository privately. Authentication is now the default for endpoints, except explicit anonymous endpoints. API responses are marked no-store and claimant responses omit internal assignment and actor IDs and concurrency tokens.
 - Added integration checks for anonymous access, claimant permissions, same-tenant claimant ownership, cross-tenant read and update, token signature tampering, forced password change and login throttling. Dummy password-hash verification reduces a login timing signal for unknown accounts.
 - This is targeted verification, not a security certification. Database permissions, HTTPS deployment, account lockout, independent assessment, and broader negative and concurrency testing remain open; see README.
+
+## Architecture restructuring
+
+- User chose HTTP controllers in the web project and API contracts outside the Domain layer. Domain business models are under `Claims.Domain/Models`.
+- The web project dispatches application commands and queries with the MediatR package. Controllers contain no direct SQL. Infrastructure contains SQL Server and local authentication implementations, and is referenced at the composition root.
+- This is a staged migration: claim decision and assignment now execute in an application handler behind a narrower persistence port. Other handlers still delegate to coarse infrastructure services that retain workflow and authorization logic. Move the remaining orchestration into application handlers behind narrower persistence and identity ports before describing it as fully Clean Architecture. CQRS here separates request types and handlers, but does not use separate databases or event sourcing.

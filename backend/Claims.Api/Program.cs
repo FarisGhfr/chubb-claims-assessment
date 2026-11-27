@@ -1,8 +1,8 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
-using System.Security.Cryptography;
+using Claims.Application.Abstractions;
+using Claims.Application.Authentication;
 using Claims.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -14,9 +14,12 @@ var connection = builder.Configuration.GetConnectionString("Claims") ?? throw ne
 var secret = builder.Configuration["Jwt:SigningKey"] ?? throw new InvalidOperationException("Configure Jwt:SigningKey outside source control.");
 if (Encoding.UTF8.GetByteCount(secret) < 32) throw new InvalidOperationException("JWT signing key must be at least 32 bytes.");
 var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
-var dummyUser = new AppUser();
-var dummyHash = new PasswordHasher<AppUser>().HashPassword(dummyUser, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+builder.Services.AddSingleton(key);
+builder.Services.AddScoped<IAuthenticationService>(sp => new AuthenticationService(connection, key, sp.GetRequiredService<IPasswordHasher<AppUser>>()));
+builder.Services.AddScoped<IClaimsOperations>(sp => new ClaimsOperations(connection, sp.GetRequiredService<IPasswordHasher<AppUser>>(), sp.GetRequiredService<MediatR.IMediator>()));
+builder.Services.AddScoped<IClaimActionSessionFactory>(_ => new ClaimActionSessionFactory(connection));
+builder.Services.AddControllers();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.MapInboundClaims = false;
@@ -31,7 +34,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     }};
 });
 builder.Services.AddAuthorization(options => options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
-builder.Services.AddMediator();
+builder.Services.AddMediatR(options => options.RegisterServicesFromAssemblyContaining<Claims.Application.Claims.ListClaimsQuery>());
 builder.Services.AddOpenApi();
 builder.Services.AddCors(o => o.AddPolicy("development-ui", p => p.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddRateLimiter(o => { o.RejectionStatusCode = 429; o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })); o.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })); });
@@ -49,38 +52,7 @@ if (app.Environment.IsDevelopment()) app.UseCors("development-ui");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
-app.MapPost("/api/auth/login", async (Login request, IPasswordHasher<AppUser> hasher) =>
-{
-    if (string.IsNullOrWhiteSpace(request.Country) || string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrEmpty(request.Password) || request.Username.Length > 200 || request.Password.Length > 256) return Results.Unauthorized();
-    await using var db = CreateDb(connection, "my");
-    var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Schema == request.Country.ToLowerInvariant());
-    var normalized = request.Username.Trim().ToUpperInvariant();
-    var user = tenant is null ? null : await db.Users.SingleOrDefaultAsync(u => u.TenantId == tenant.Id && u.NormalizedUsername == normalized && u.IsActive);
-    // Perform a password-hash verification for unknown users as well, reducing a timing signal.
-    var verification = hasher.VerifyHashedPassword(user ?? dummyUser, user?.PasswordHash ?? dummyHash, request.Password);
-    if (tenant is null || user is null || verification == PasswordVerificationResult.Failed) return Results.Unauthorized();
-    var claims = new[] { new System.Security.Claims.Claim("sub", user.Id.ToString()), new System.Security.Claims.Claim("tenant", tenant.Id.ToString()), new System.Security.Claims.Claim("role", user.Role), new System.Security.Claims.Claim("ver", user.TokenVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)) };
-    var expiry = DateTime.UtcNow.AddMinutes(15);
-    var token = new JwtSecurityToken("chubb-claims-local", "chubb-claims-api", claims, expires: expiry, signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
-    return Results.Ok(new { accessToken = new JwtSecurityTokenHandler().WriteToken(token), expiresAt = expiry, mustChangePassword = user.MustChangePassword });
-}).AllowAnonymous().RequireRateLimiting("login");
-app.MapPost("/api/auth/change-password", async (ChangePassword request, ClaimsPrincipal principal, IPasswordHasher<AppUser> hasher) =>
-{
-    if (request.NewPassword is null || request.NewPassword.Length is < 12 or > 256) return Results.BadRequest(new { error = "New password must be 12–256 characters." });
-    await using var db = CreateDb(connection, "my");
-    var id = Guid.Parse(principal.FindFirstValue("sub")!);
-    var user = await db.Users.SingleAsync(u => u.Id == id);
-    if (string.IsNullOrEmpty(request.CurrentPassword) || hasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed) return Results.Unauthorized();
-    if (request.NewPassword == request.CurrentPassword) return Results.BadRequest(new { error = "Choose a different password." });
-    user.PasswordHash = hasher.HashPassword(user, request.NewPassword);
-    user.MustChangePassword = false;
-    user.TokenVersion++;
-    await db.SaveChangesAsync();
-    return Results.NoContent();
-}).RequireAuthorization().RequireRateLimiting("login");
-app.MapClaimRoutes(connection);
+app.MapControllers();
 app.Run();
 
 static ClaimsDbContext CreateDb(string connection, string schema) => new(new DbContextOptionsBuilder<ClaimsDbContext>().UseSqlServer(connection).Options, schema);
-record Login(string Country, string Username, string Password);
-record ChangePassword(string CurrentPassword, string NewPassword);

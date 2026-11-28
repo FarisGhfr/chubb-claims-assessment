@@ -3,8 +3,7 @@
 param(
     [string]$SqlServer = 'localhost',
     [string]$Database = 'ChubbClaims',
-    [switch]$CheckOnly,
-    [switch]$SeedAdmins
+    [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -44,6 +43,14 @@ if ($LASTEXITCODE -ne 0) { Fail 'npm could not run.' }
 Write-Host "PASS Node.js $nodeText and npm"
 $script:sqlcmd = Find-Tool 'sqlcmd.exe'
 if (-not $script:sqlcmd) { Fail 'sqlcmd is required. Install Microsoft SQL Server command-line tools and rerun setup.' }
+Write-Host 'PASS sqlcmd'
+$kafkaHome = if ($env:KAFKA_HOME) { $env:KAFKA_HOME } else { Join-Path $env:LOCALAPPDATA 'ChubbAssessment\kafka_2.13-3.9.2' }
+    $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } elseif (Test-Path 'C:\Program Files\Android\Android Studio\jbr\bin\java.exe') { 'C:\Program Files\Android\Android Studio\jbr\bin\java.exe' } else { Find-Tool 'java.exe' }
+    if (-not (Test-Path -LiteralPath (Join-Path $kafkaHome 'config\kraft\server.properties')) -or -not (Get-ChildItem -Path (Join-Path $kafkaHome 'libs\kafka_*.jar') -ErrorAction SilentlyContinue | Select-Object -First 1)) { Fail 'Kafka files were not found. Install Kafka 3.9.2 and set KAFKA_HOME.' }
+    if (-not $java -or -not (Test-Path -LiteralPath $java)) { Fail 'Java was not found. Install a compatible Java runtime and set JAVA_HOME.' }
+    Write-Host 'PASS Kafka files and Java executable found (runtime compatibility not verified)'
+if ($CheckOnly) { Write-Host 'Prerequisite check complete. No database or accounts were changed.'; return }
+
 $connectionCheck = Sql 'master' "SET NOCOUNT ON; SELECT 1;"
 if ($connectionCheck -ne '1') { Fail 'Could not verify SQL Server connectivity.' }
 Write-Host "PASS SQL Server Windows Authentication at $SqlServer"
@@ -53,20 +60,7 @@ if ($databaseExists) {
     if ($schemaCheck -ne '1') { Fail "Database '$Database' exists but does not have the expected schema. Setup will not change it; review it or choose another database name." }
     Write-Host "PASS Existing compatible database '$Database' (will not be overwritten)"
 } else { Write-Host "PASS Database '$Database' is available for fresh setup" }
-$client = New-Object System.Net.Sockets.TcpClient
-try {
-    $attempt = $client.BeginConnect('127.0.0.1', 9092, $null, $null)
-    $kafkaReachable = $attempt.AsyncWaitHandle.WaitOne(1500, $false) -and $client.Connected
-    $attempt.AsyncWaitHandle.Close()
-} catch { $kafkaReachable = $false } finally { $client.Close() }
-$kafkaHome = if ($env:KAFKA_HOME) { $env:KAFKA_HOME } else { Join-Path $env:LOCALAPPDATA 'ChubbAssessment\kafka_2.13-3.9.2' }
-    $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } elseif (Test-Path 'C:\Program Files\Android\Android Studio\jbr\bin\java.exe') { 'C:\Program Files\Android\Android Studio\jbr\bin\java.exe' } else { Find-Tool 'java.exe' }
-    if (-not (Test-Path -LiteralPath (Join-Path $kafkaHome 'config\kraft\server.properties')) -or -not (Get-ChildItem -Path (Join-Path $kafkaHome 'libs\kafka_*.jar') -ErrorAction SilentlyContinue | Select-Object -First 1)) { Fail 'Kafka files were not found. Install Kafka 3.9.2 and set KAFKA_HOME.' }
-    if (-not $java -or -not (Test-Path -LiteralPath $java)) { Fail 'Java was not found. Install a compatible Java runtime and set JAVA_HOME.' }
-    Write-Host 'PASS Kafka files and Java executable found (runtime compatibility not verified)'
-if ($kafkaReachable) { Write-Host 'STATUS A process is listening on 127.0.0.1:9092 (broker identity not verified)' }
-else { Write-Host 'STATUS Kafka is not running yet. Start it before using asynchronous notifications.' }
-if ($CheckOnly) { Write-Host 'Prerequisite check complete. No database or accounts were changed.'; return }
+
 
 $esbuildPath = Join-Path $projectRoot 'frontend\node_modules\@esbuild\win32-x64\esbuild.exe'
 $runningEsbuild = @(Get-CimInstance Win32_Process -Filter "Name = 'esbuild.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -and [string]::Equals($_.ExecutablePath, $esbuildPath, [StringComparison]::OrdinalIgnoreCase) })
@@ -83,16 +77,13 @@ try {
     & $npm run build
     if ($LASTEXITCODE -ne 0) { Fail 'Frontend build failed; the database has not been changed.' }
 } finally { Pop-Location }
-if ($databaseExists) {
-    if (-not $SeedAdmins) { Write-Host "Existing database '$Database' was left unchanged. Existing admin passwords cannot be recovered by setup. Use -SeedAdmins to add missing admin accounts without resetting existing ones." }
-} else {
+if (-not $databaseExists) {
     Write-Host "Creating new database '$Database'..."
     $null = Sql 'master' "CREATE DATABASE [$Database];"
     & $script:sqlcmd -S $SqlServer -E -C -b -d $Database -i (Join-Path $projectRoot 'database\001_initial.sql')
     if ($LASTEXITCODE -ne 0) { Fail "Database '$Database' was created but its schema setup failed. No existing database was overwritten; inspect it before retrying." }
 }
-if (-not $databaseExists -or $SeedAdmins) {
-    $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
+$builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
     $builder['Data Source'] = $SqlServer; $builder['Initial Catalog'] = $Database; $builder['Integrated Security'] = $true; $builder['TrustServerCertificate'] = $true
     $previousConnection = $env:CLAIMS_SETUP_CONNECTION
     try {
@@ -101,7 +92,6 @@ if (-not $databaseExists -or $SeedAdmins) {
         & $dotnet run -c Release --project (Join-Path $projectRoot 'backend\Claims.Setup')
         if ($LASTEXITCODE -ne 0) { Fail 'Admin setup failed. Inspect the database before retrying; generated passwords cannot be recovered.' }
     } finally { $env:CLAIMS_SETUP_CONNECTION = $previousConnection }
-}
 Write-Host ''
 Write-Host 'Setup complete. To run the application, open two PowerShell terminals in the project directory:'
 $apiCommand = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-api.ps1 -SqlServer '$($SqlServer.Replace("'", "''"))' -Database '$Database'"

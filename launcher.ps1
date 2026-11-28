@@ -40,7 +40,7 @@ function Start-Setup([bool]$checkOnly) {
     if (-not (Valid-Settings)) { return }
     if ($script:setupProcess -and -not $script:setupProcess.HasExited) { [System.Windows.Forms.MessageBox]::Show('Close the existing setup window first.','Setup already open') | Out-Null; return }
     $args = @('-NoProfile','-NoExit','-ExecutionPolicy','Bypass','-File',('"'+(Join-Path $script:root 'setup.ps1')+'"'),'-SqlServer',$script:serverBox.Text,'-Database',$script:databaseBox.Text)
-    if ($checkOnly) { $args += '-CheckOnly' } elseif ($script:seedCheck.Checked) { $args += '-SeedAdmins' }
+    if ($checkOnly) { $args += '-CheckOnly' }
     # The interactive console must remain visible so the reviewer can read one-time passwords.
     $script:setupProcess = Start-Process -FilePath $script:psExe -ArgumentList $args -WindowStyle Normal -PassThru
 }
@@ -83,7 +83,6 @@ $form.Controls.Add((Label 'SQL Server' 32 102 130 25 9 $true))
 $script:serverBox = New-Object System.Windows.Forms.TextBox; $script:serverBox.SetBounds(32, 128, 330, 28); $script:serverBox.Text = 'localhost'; $form.Controls.Add($script:serverBox)
 $form.Controls.Add((Label 'Database' 390 102 130 25 9 $true))
 $script:databaseBox = New-Object System.Windows.Forms.TextBox; $script:databaseBox.SetBounds(390, 128, 260, 28); $script:databaseBox.Text = 'ChubbClaims'; $form.Controls.Add($script:databaseBox)
-$script:seedCheck = New-Object System.Windows.Forms.CheckBox; $script:seedCheck.Text = 'Create missing admins in an existing database'; $script:seedCheck.SetBounds(350, 170, 440, 25); $form.Controls.Add($script:seedCheck)
 $check = Button 'Check prerequisites' 32 210 170 38; $check.Add_Click({ Start-Setup $true }); $form.Controls.Add($check)
 $setup = Button 'Run one-time setup' 215 210 170 38; $setup.Add_Click({ Start-Setup $false }); $form.Controls.Add($setup)
 $form.Controls.Add((Label 'Setup opens a separate window. Save new admin passwords securely; they appear only once.' 32 255 825 40 9 $false))

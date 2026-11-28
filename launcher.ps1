@@ -27,8 +27,9 @@ function Button([string]$text, [int]$x, [int]$y, [int]$width, [int]$height) {
 }
 function PortOpen([int]$port) {
     foreach ($address in @('127.0.0.1', '::1')) {
-        $client = New-Object System.Net.Sockets.TcpClient
-        try { $wait = $client.BeginConnect($address, $port, $null, $null); $ok = $wait.AsyncWaitHandle.WaitOne(150, $false) -and $client.Connected; $wait.AsyncWaitHandle.Close(); if ($ok) { return $true } }
+        $ip = [System.Net.IPAddress]::Parse($address)
+        $client = New-Object System.Net.Sockets.TcpClient($ip.AddressFamily)
+        try { $wait = $client.BeginConnect($ip, $port, $null, $null); $ok = $wait.AsyncWaitHandle.WaitOne(150, $false) -and $client.Connected; $wait.AsyncWaitHandle.Close(); if ($ok) { return $true } }
         catch { } finally { $client.Close() }
     }
     return $false

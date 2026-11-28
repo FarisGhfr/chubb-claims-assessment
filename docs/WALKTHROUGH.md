@@ -8,7 +8,7 @@ Follow the [README](../README.md) to create the database and run the setup utili
 
 To demonstrate Kafka notifications, start the local broker and enable Kafka for the API as described in the README. The Windows broker is a demonstration setup; topic deletion caused a broker shutdown during testing, so use a supported broker environment for production.
 
-Use the Malaysia tenant for the main demonstration. The setup utility now creates an `admin` account for each tenant. Use it to create an officer and claimant first, then use separate browser sessions for the officer and claimant. The UI stores the token in memory, so refreshing a window signs that user out.
+Use the Malaysia tenant for the main demonstration. The setup utility creates an `admin` account for each tenant. Use it to create an officer and claimant first, then use separate browser sessions for the officer and claimant. A normal sign-in survives refresh in the same tab until the token expires; first-login password changes still require signing in again.
 
 ## Suggested demo
 
@@ -43,7 +43,7 @@ flowchart LR
 - The local token issuer, in-memory rate limits, local HTTP configuration, lack of account recovery and lack of distributed deployment controls are demonstration choices. A production identity provider, HTTPS, secure secret management, monitoring and independent security review remain necessary.
 - There is no workflow for requesting additional information, no email delivery, and no payment processing. Kafka currently handles in-app submission notifications only. The assessment deliberately asks candidates to prioritise rather than build everything.
 - Tenant-specific workflow rules, fully automated multi-schema migrations, more complete currency validation, and concurrency and cross-tenant security testing remain future work. The UI assumes two decimal places for display.
-- Signing out clears the browser's in-memory session; a copied token remains valid until expiry unless the account's token version changes.
+- Signing out clears the browser's session-storage token; a copied token remains valid until expiry unless the account's token version changes. Session storage is accessible to browser scripts, so XSS protections are important.
 - The SQL script is for a fresh database. Test databases are created separately and automatically removed by the integration test. The main development database is not test cleanup data.
 
 ## Evidence available

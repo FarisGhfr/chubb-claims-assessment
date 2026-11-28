@@ -1,12 +1,13 @@
-import { ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 type Item = { id: string; reference: string; status: number; type: number; policyNumber: string; incidentDate: string; description: string; extensionData: string; estimatedLoss: number; currency: string; version: string; assignedOfficerId: string | null; submittedAt: string; decisionNote: string | null; approvedAmount: number | null };
 
 @Component({ selector: 'app-root', imports: [CommonModule, FormsModule], templateUrl: './app.html', styleUrl: './app.css' })
-export class App implements OnDestroy {
+export class App implements OnInit, OnDestroy {
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly sessionKey = 'claims-workspace-session';
   private notificationTimer: ReturnType<typeof setInterval> | null = null;
   country = 'my'; username = ''; password = ''; currentPassword = ''; newPassword = ''; token = ''; role = ''; mustChange = false; message = ''; busy = false;
   currentUserId = '';
@@ -26,16 +27,29 @@ export class App implements OnDestroy {
     return response.status === 204 ? null : response.json();
   }
   async run(action: () => Promise<void>) { if (this.busy) return; this.message = ''; this.busy = true; try { await action(); } catch (e) { this.message = e instanceof Error ? e.message : 'Request failed'; } finally { this.busy = false; this.changeDetector.markForCheck(); } }
-  login() { return this.run(async () => { const result = await this.request('/api/auth/login', 'POST', { country: this.country, username: this.username, password: this.password }); this.token = result.accessToken; this.mustChange = result.mustChangePassword; const payload = JSON.parse(atob(this.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); this.role = payload.role; this.currentUserId = payload.sub ?? ''; if (!this.mustChange) { this.password = ''; await this.load(); if (this.role === 'Claimant') this.startNotificationPolling(); } }); }
+  login() { return this.run(async () => { const result = await this.request('/api/auth/login', 'POST', { country: this.country, username: this.username, password: this.password }); this.token = result.accessToken; this.mustChange = result.mustChangePassword; const payload = JSON.parse(atob(this.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); this.role = payload.role; this.currentUserId = payload.sub ?? ''; if (!this.mustChange) { this.password = ''; try { sessionStorage.setItem(this.sessionKey, JSON.stringify({ token: this.token, country: this.country, username: this.username })); } catch { /* Sign-in still works without browser storage. */ } await this.load(); if (this.role === 'Claimant') this.startNotificationPolling(); } }); }
   changePassword() { return this.run(async () => { await this.request('/api/auth/change-password', 'POST', { currentPassword: this.mustChange ? this.password : this.currentPassword, newPassword: this.newPassword }); this.logout(); this.message = 'Password changed. Please sign in again.'; }); }
   logout() {
     this.stopNotificationPolling();
+    try { sessionStorage.removeItem(this.sessionKey); } catch { /* Storage may be unavailable. */ }
     this.token = ''; this.username = ''; this.password = ''; this.currentPassword = ''; this.newPassword = ''; this.role = ''; this.currentUserId = ''; this.mustChange = false; this.message = ''; this.nav = 'dashboard';
     this.claim = { type: 0, policyNumber: '', incidentDate: '', description: '', estimatedLoss: 0, currency: 'MYR', phoneNumber: '', incidentLocation: '' };
     this.claimant = { username: '', name: '' }; this.officer = { username: '' }; this.temporaryUsername = ''; this.temporaryPassword = ''; this.items = []; this.summary = null; this.page = 1; this.total = 0;
     this.status = ''; this.unassigned = false; this.sort = 'newest'; this.tenantFields = []; this.fieldAnswers = {}; this.notifications = []; this.selected = null; this.history = [];
     this.claimErrors = {};
     this.note = ''; this.amount = 0; this.officerId = ''; this.filterOfficer = ''; this.officers = []; this.claimants = [];
+  }
+  ngOnInit() { void this.restoreSession(); }
+  async restoreSession() {
+    let saved: { token: string; country: string; username: string };
+    let payload: { exp: number; role: string; sub: string };
+    try {
+      const value = sessionStorage.getItem(this.sessionKey); if (!value) return;
+      saved = JSON.parse(value); payload = JSON.parse(atob(saved.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (typeof payload.exp !== 'number' || payload.exp * 1000 <= Date.now() || !['Admin', 'Officer', 'Claimant'].includes(payload.role) || typeof payload.sub !== 'string' || typeof saved.username !== 'string' || !this.countries.some(c => c.code === saved.country)) throw new Error('Invalid or expired session');
+    } catch { this.logout(); return; }
+    this.token = saved.token; this.country = saved.country; this.username = saved.username; this.role = payload.role; this.currentUserId = payload.sub;
+    await this.run(async () => { await this.load(); if (this.role === 'Claimant') this.startNotificationPolling(); });
   }
   ngOnDestroy() { this.stopNotificationPolling(); }
   private stopNotificationPolling() { if (this.notificationTimer !== null) { clearInterval(this.notificationTimer); this.notificationTimer = null; } }

@@ -39,7 +39,7 @@ The user selects a market at login, and the server verifies account membership b
 
 Passwords are salted and hashed using ASP.NET Core Identity. A strong temporary password is shown once; the backend requires a password change before normal use. Password changes invalidate prior tokens through a token version check. Login and general API traffic have in-process rate limits. API responses use `Cache-Control: no-store`. A SQL Server rowversion rejects stale claim edits, and a per-tenant SQL application lock serializes automatic assignment during submission.
 
-These controls have limits: the demo uses a local token issuer, one database identity across schemas, in-process rate limiting, and local HTTP/plaintext Kafka. A production design needs HTTPS, a supported identity provider, stronger database permissions, secured Kafka with TLS and ACLs, secret management, monitoring, account recovery and lockout, and an independent security review. Signing out clears the browser's token but does not revoke a copied token before expiry.
+These controls have limits: the demo uses a local token issuer, one database identity across schemas, in-process rate limiting, and local HTTP/plaintext Kafka. A production design needs HTTPS, a supported identity provider, stronger database permissions, secured Kafka with TLS and ACLs, secret management, monitoring, account recovery and lockout, and an independent security review. The access token is stored in browser session storage to survive tab refresh and is accessible to browser scripts. Signing out clears it but does not revoke a copied token before expiry. Tokens expire after 15 minutes and there is no refresh token.
 
 ## Kafka and notifications
 

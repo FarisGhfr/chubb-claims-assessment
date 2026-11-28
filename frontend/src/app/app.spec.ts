@@ -4,10 +4,29 @@ import { vi } from 'vitest';
 
 describe('App', () => {
   beforeEach(async () => {
+    sessionStorage.removeItem('claims-workspace-session');
     await TestBed.configureTestingModule({
       imports: [App],
     })
       .compileComponents();
+  });
+
+  it('restores an unexpired tab session and reloads its data', async () => {
+    const payload = btoa(JSON.stringify({ role: 'Officer', sub: 'officer-id', exp: Math.floor(Date.now() / 1000) + 600 })).replace(/=/g, '');
+    const token = `header.${payload}.signature`;
+    sessionStorage.setItem('claims-workspace-session', JSON.stringify({ token, country: 'sg', username: 'officer' }));
+    const fixture = TestBed.createComponent(App); const app = fixture.componentInstance;
+    const load = vi.spyOn(app, 'load').mockResolvedValue();
+    fixture.detectChanges(); await fixture.whenStable();
+    expect(load).toHaveBeenCalled(); expect(app.token).toBe(token); expect(app.role).toBe('Officer'); expect(app.country).toBe('sg');
+    app.logout(); expect(sessionStorage.getItem('claims-workspace-session')).toBeNull();
+  });
+
+  it('discards an expired saved session', async () => {
+    const payload = btoa(JSON.stringify({ role: 'Officer', sub: 'officer-id', exp: 1 })).replace(/=/g, '');
+    sessionStorage.setItem('claims-workspace-session', JSON.stringify({ token: `header.${payload}.signature`, country: 'my', username: 'officer' }));
+    const fixture = TestBed.createComponent(App); fixture.detectChanges(); await fixture.whenStable();
+    expect(fixture.componentInstance.token).toBe(''); expect(sessionStorage.getItem('claims-workspace-session')).toBeNull();
   });
 
   it('should create the app', () => {
@@ -75,7 +94,8 @@ describe('App', () => {
     vi.useFakeTimers();
     try {
       const fixture = TestBed.createComponent(App); const app = fixture.componentInstance;
-      const payload = btoa(JSON.stringify({ role: 'Claimant' })).replace(/=/g, '');
+      fixture.detectChanges();
+      const payload = btoa(JSON.stringify({ role: 'Claimant', sub: 'claimant-id', exp: Math.floor(Date.now() / 1000) + 600 })).replace(/=/g, '');
       const request = vi.spyOn(app, 'request').mockImplementation(async (path) => {
         if (path === '/api/auth/login') return { accessToken: `header.${payload}.signature`, mustChangePassword: false };
         if (path.startsWith('/api/claims')) return { items: [], total: 0 };

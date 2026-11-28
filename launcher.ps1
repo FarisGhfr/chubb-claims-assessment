@@ -26,9 +26,12 @@ function Button([string]$text, [int]$x, [int]$y, [int]$width, [int]$height) {
     return $button
 }
 function PortOpen([int]$port) {
-    $client = New-Object System.Net.Sockets.TcpClient
-    try { $wait = $client.BeginConnect('127.0.0.1', $port, $null, $null); $ok = $wait.AsyncWaitHandle.WaitOne(150, $false) -and $client.Connected; $wait.AsyncWaitHandle.Close(); return $ok }
-    catch { return $false } finally { $client.Close() }
+    foreach ($address in @('127.0.0.1', '::1')) {
+        $client = New-Object System.Net.Sockets.TcpClient
+        try { $wait = $client.BeginConnect($address, $port, $null, $null); $ok = $wait.AsyncWaitHandle.WaitOne(150, $false) -and $client.Connected; $wait.AsyncWaitHandle.Close(); if ($ok) { return $true } }
+        catch { } finally { $client.Close() }
+    }
+    return $false
 }
 function Valid-Settings {
     if ($script:serverBox.Text -notmatch '^[A-Za-z0-9_.\\(),-]+$' -or $script:databaseBox.Text -notmatch '^[A-Za-z][A-Za-z0-9_]{0,60}$') {

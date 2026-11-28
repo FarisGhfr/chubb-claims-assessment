@@ -133,12 +133,29 @@ describe('App', () => {
 
   it('retains submission success if refreshing the list fails', async () => {
     const app = TestBed.createComponent(App).componentInstance;
-    app.claim.description = 'Damage'; app.fieldAnswers = { incidentLocation: 'Kuala Lumpur' };
+    app.claim.description = 'Damage'; app.claim.policyNumber = 'POL-1'; app.claim.incidentDate = '2025-01-01'; app.claim.estimatedLoss = 100; app.fieldAnswers = { incidentLocation: 'Kuala Lumpur' };
     vi.spyOn(app, 'request').mockResolvedValue({ id: 'claim-id' });
     vi.spyOn(app, 'load').mockRejectedValue(new Error('Network error'));
     await app.submitClaim();
     expect(app.message).toContain('Claim submitted, but the list could not refresh');
     expect(app.claim.description).toBe(''); expect(app.fieldAnswers).toEqual({});
+  });
+
+  it('shows required Malaysia fields and does not submit invalid claims', async () => {
+    const fixture = TestBed.createComponent(App); const app = fixture.componentInstance;
+    app.token = 'token'; app.role = 'Claimant'; app.tenantFields = ['phoneNumber', 'incidentLocation'];
+    const request = vi.spyOn(app, 'request');
+    await app.submitClaim(); fixture.detectChanges();
+    expect(request).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Phone number is required.');
+    expect(fixture.nativeElement.textContent).toContain('Incident location is required.');
+    expect(fixture.nativeElement.textContent).toContain('Choose an incident date.');
+  });
+
+  it('shows validation problem details returned by the API', async () => {
+    const app = TestBed.createComponent(App).componentInstance;
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 400, json: async () => ({ errors: { IncidentDate: ['Incident date is required.'] } }) }));
+    try { await expect(app.request('/api/claims')).rejects.toThrow('Incident date is required.'); } finally { vi.unstubAllGlobals(); }
   });
 
   it('clears the session and asks for sign-in when an authenticated request returns 401', async () => {

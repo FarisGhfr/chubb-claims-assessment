@@ -1,0 +1,2 @@
+.field-error { display: block; color: #b42318; font-size: .85rem; margin-top: .35rem; }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: #b42318; }

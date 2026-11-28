@@ -15,12 +15,14 @@ public static class TenantFields
     {
         var fields = RequiredFor(tenant);
         if (data.ValueKind != JsonValueKind.Object) throw new ArgumentException("Extension data must be an object.");
-        foreach (var property in data.EnumerateObject())
-            if (!fields.Contains(property.Name, StringComparer.Ordinal) || property.Value.ValueKind != JsonValueKind.String || property.Value.GetString()!.Trim().Length is 0 or > 250)
-                throw new ArgumentException("Invalid tenant-specific field.");
         foreach (var field in fields)
-            if (!data.TryGetProperty(field, out var value) || value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
-                throw new ArgumentException($"{field} is required.");
+        {
+            var label = field switch { "phoneNumber" => "Phone number", "incidentLocation" => "Incident location", _ => field };
+            if (!data.TryGetProperty(field, out var value) || value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString())) throw new ArgumentException($"{label} is required.");
+            if (value.GetString()!.Trim().Length > 250) throw new ArgumentException($"{label} must be 250 characters or fewer.");
+        }
+        foreach (var property in data.EnumerateObject())
+            if (!fields.Contains(property.Name, StringComparer.Ordinal)) throw new ArgumentException("An unrecognized tenant-specific field was provided.");
         return data.GetRawText();
     }
 }

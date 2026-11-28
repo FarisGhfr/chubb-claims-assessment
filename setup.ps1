@@ -60,9 +60,16 @@ try {
     $kafkaReachable = $attempt.AsyncWaitHandle.WaitOne(1500, $false) -and $client.Connected
     $attempt.AsyncWaitHandle.Close()
 } catch { $kafkaReachable = $false } finally { $client.Close() }
-if ($kafkaReachable) { Write-Host 'PASS Kafka endpoint reachable at 127.0.0.1:9092 (broker identity not verified)' }
-elseif ($EnableKafka) { Fail 'Kafka was requested but nothing is listening on 127.0.0.1:9092. Start the broker and rerun setup.' }
-else { Write-Host 'OPTIONAL Kafka is not reachable; the core application can run without it.' }
+if ($EnableKafka) {
+    $kafkaHome = if ($env:KAFKA_HOME) { $env:KAFKA_HOME } else { Join-Path $env:LOCALAPPDATA 'ChubbAssessment\kafka_2.13-3.9.2' }
+    $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } elseif (Test-Path 'C:\Program Files\Android\Android Studio\jbr\bin\java.exe') { 'C:\Program Files\Android\Android Studio\jbr\bin\java.exe' } else { Find-Tool 'java.exe' }
+    if (-not (Test-Path -LiteralPath (Join-Path $kafkaHome 'config\kraft\server.properties')) -or -not (Get-ChildItem -Path (Join-Path $kafkaHome 'libs\kafka_*.jar') -ErrorAction SilentlyContinue | Select-Object -First 1)) { Fail 'Kafka files were not found. Install Kafka 3.9.2 and set KAFKA_HOME, or disable Kafka for this setup.' }
+    if (-not $java -or -not (Test-Path -LiteralPath $java)) { Fail 'Java was not found. Install a compatible Java runtime and set JAVA_HOME, or disable Kafka for this setup.' }
+    Write-Host 'PASS Kafka files and Java executable found (runtime compatibility not verified)'
+}
+if ($kafkaReachable) { Write-Host 'STATUS A process is listening on 127.0.0.1:9092 (broker identity not verified)' }
+elseif ($EnableKafka) { Write-Host 'STATUS Kafka is not running yet. Start it before using asynchronous notifications.' }
+else { Write-Host 'OPTIONAL Kafka is not running; the core application can run without it.' }
 if ($CheckOnly) { Write-Host 'Prerequisite check complete. No database or accounts were changed.'; return }
 
 Write-Host 'Restoring .NET dependencies...'

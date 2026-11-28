@@ -46,4 +46,11 @@
 - Added application handler tests for assignment, missing tenant fields, role restrictions, unknown-account verification and concurrent password changes. Continued to run API isolation checks against disposable SQL databases and clean up those databases.
 - The architecture is still a prototype: database identities are shared, local identity and rate limiting require production hardening, and an independent security review and comprehensive concurrency tests are outstanding. Commands and queries share one database; this is not event sourcing or a separate read store.
 
+## Demonstration readiness — 28 November 2026
+
+- Asked AI what remained and requested continuation ahead of the 3:00 pm submission deadline. Prioritised a reliable demonstration and submission preparation.
+- Found that signing out previously cleared the token but retained claim details, names, filters and notes in the Angular component. Updated sign-out and expired-session handling to clear that state, and disabled repeated UI actions during requests. Added focused frontend tests.
+- Improved the demo flow by associating the one-time claimant password with its username, clearing it before another creation attempt, and resetting the claim form after submission. A failed list refresh after successful submission now reports that the claim was submitted, reducing confusion about retrying.
+- Prepared a walkthrough guide covering setup, a realistic demo, architecture, evidence and limitations. The local development database contained no demo accounts; no accounts or passwords were created during this review.
+
 This journal records the discussion so far. Continue adding requests, accepted suggestions, challenges, overrides, and reasons as development progresses; the user remains responsible for reviewing the submitted work.

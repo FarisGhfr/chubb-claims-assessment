@@ -78,3 +78,9 @@ stateDiagram-v2
 - The web project dispatches application commands and queries with the MediatR package. Controllers contain no direct SQL. Infrastructure contains SQL Server and local authentication implementations, and is referenced at the composition root.
 - Claims and authentication handlers now own workflow decisions through focused persistence, identity, password, and token interfaces; infrastructure implements SQL access, transactions, hashing and JWT creation. Password changes use an optimistic update to prevent concurrent overwrites. The API composition root validates tokens through an identity interface rather than directly using EF Core.
 - CQRS separates request types and handlers, but uses one database; it is not event sourcing or a separate read store. The architecture remains a prototype pending broader concurrency testing, deployment hardening, and independent security review.
+
+## Demonstration readiness — 28 November 2026
+
+- Fixed Angular sign-out and expired-session handling to clear sensitive, tenant-specific component state. Disabled duplicate actions while a request is in progress.
+- The claimant creation screen labels one-time credentials with the username, clears old credentials on a new attempt, and the claim form resets after successful submission. If the subsequent list refresh fails, the UI still reports that submission succeeded.
+- Added `docs/WALKTHROUGH.md` for the candidate's demo and discussion. Local `ChubbClaims` has six tenant schemas but no demo accounts; run the documented setup utility to create officers and capture their one-time passwords.

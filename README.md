@@ -76,4 +76,4 @@ Important remaining work includes robust migration orchestration across tenant s
 
 The assessment brief also describes requesting additional information and possible event-driven processing. Those features, external email, settlement payment, and Kafka are not implemented. REST supports the synchronous operations here; events could later support notifications and reporting when there is a demonstrated need.
 
-See [the planning record](docs/PLANNING.md) and [AI working journal](docs/AI_WORKING_JOURNAL.md) for the decisions and trade-offs.
+See [the walkthrough guide](docs/WALKTHROUGH.md), [planning record](docs/PLANNING.md), and [AI working journal](docs/AI_WORKING_JOURNAL.md) for the demonstration, decisions and trade-offs.

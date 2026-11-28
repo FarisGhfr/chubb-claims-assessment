@@ -23,32 +23,42 @@ function Sql([string]$databaseName, [string]$query) {
 
 if ($Database -notmatch '^[A-Za-z][A-Za-z0-9_]{0,60}$') { Fail 'Database must start with a letter and contain only letters, numbers, or underscores.' }
 if ([string]::IsNullOrWhiteSpace($SqlServer) -or $SqlServer.Contains(';')) { Fail 'Specify a SQL Server instance name without connection-string options.' }
+$missing = New-Object System.Collections.Generic.List[string]
 $dotnet = Find-Tool 'dotnet.exe'
 if (-not $dotnet) {
     $localSdk = Join-Path $env:LOCALAPPDATA 'ChubbAssessment\dotnet\dotnet.exe'
     if (Test-Path -LiteralPath $localSdk) { $dotnet = $localSdk }
 }
-if (-not $dotnet) { Fail 'Missing .NET 10 SDK. Install it from https://dotnet.microsoft.com/download/dotnet/10.0 and rerun setup.' }
-$sdks = & $dotnet --list-sdks
-if ($LASTEXITCODE -ne 0 -or -not ($sdks | Where-Object { $_ -match '^10\.' })) { Fail 'A .NET 10 SDK is required. Install it and rerun setup.' }
-Write-Host 'PASS .NET 10 SDK'
+if ($dotnet -and (& $dotnet --list-sdks | Where-Object { $_ -match '^10\.' })) { Write-Host 'PASS .NET 10 SDK' }
+else { $missing.Add('.NET 10 SDK: https://dotnet.microsoft.com/download/dotnet/10.0') }
 $node = Find-Tool 'node.exe'; $npm = Find-Tool 'npm.cmd'
-if (-not $node -or -not $npm) { Fail 'Node.js and npm are required. Install a supported Node.js version and rerun setup.' }
-$nodeText = (& $node --version).TrimStart('v')
-try { $nodeVersion = [Version]$nodeText } catch { Fail 'Could not determine the installed Node.js version.' }
-$nodeSupported = ($nodeVersion.Major -eq 22 -and $nodeVersion -ge [Version]'22.22.3') -or ($nodeVersion.Major -eq 24 -and $nodeVersion -ge [Version]'24.15.0') -or ($nodeVersion.Major -eq 26)
-if (-not $nodeSupported) { Fail "Node.js $nodeText is not supported by this Angular version. Use Node 22.22.3+, 24.15.0+, or 26.x." }
-& $npm --version | Out-Null
-if ($LASTEXITCODE -ne 0) { Fail 'npm could not run.' }
-Write-Host "PASS Node.js $nodeText and npm"
+$nodeSupported = $false
+if ($node -and $npm) {
+    try {
+        $nodeText = (& $node --version).TrimStart('v')
+        $nodeVersion = [Version]$nodeText
+        $nodeSupported = ($nodeVersion.Major -eq 22 -and $nodeVersion -ge [Version]'22.22.3') -or ($nodeVersion.Major -eq 24 -and $nodeVersion -ge [Version]'24.15.0') -or ($nodeVersion.Major -eq 26)
+        & $npm --version | Out-Null
+        if ($LASTEXITCODE -ne 0) { $nodeSupported = $false }
+    } catch { $nodeSupported = $false }
+}
+if ($nodeSupported) { Write-Host "PASS Node.js $nodeText and npm" }
+else { $missing.Add('Node.js with npm (22.22.3+, 24.15.0+, or 26.x): https://nodejs.org/en/download') }
 $script:sqlcmd = Find-Tool 'sqlcmd.exe'
-if (-not $script:sqlcmd) { Fail 'sqlcmd is required. Install Microsoft SQL Server command-line tools and rerun setup.' }
-Write-Host 'PASS sqlcmd'
+if ($script:sqlcmd) { Write-Host 'PASS sqlcmd' }
+else { $missing.Add('sqlcmd (ODBC variant and ODBC driver): https://learn.microsoft.com/en-us/sql/tools/sqlcmd/sqlcmd-download-install') }
 $kafkaHome = if ($env:KAFKA_HOME) { $env:KAFKA_HOME } else { Join-Path $env:LOCALAPPDATA 'ChubbAssessment\kafka_2.13-3.9.2' }
-    $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } elseif (Test-Path 'C:\Program Files\Android\Android Studio\jbr\bin\java.exe') { 'C:\Program Files\Android\Android Studio\jbr\bin\java.exe' } else { Find-Tool 'java.exe' }
-    if (-not (Test-Path -LiteralPath (Join-Path $kafkaHome 'config\kraft\server.properties')) -or -not (Get-ChildItem -Path (Join-Path $kafkaHome 'libs\kafka_*.jar') -ErrorAction SilentlyContinue | Select-Object -First 1)) { Fail 'Kafka files were not found. Install Kafka 3.9.2 and set KAFKA_HOME.' }
-    if (-not $java -or -not (Test-Path -LiteralPath $java)) { Fail 'Java was not found. Install a compatible Java runtime and set JAVA_HOME.' }
-    Write-Host 'PASS Kafka files and Java executable found (runtime compatibility not verified)'
+$java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } elseif (Test-Path 'C:\Program Files\Android\Android Studio\jbr\bin\java.exe') { 'C:\Program Files\Android\Android Studio\jbr\bin\java.exe' } else { Find-Tool 'java.exe' }
+if ((Test-Path -LiteralPath (Join-Path $kafkaHome 'config\kraft\server.properties')) -and (Get-ChildItem -Path (Join-Path $kafkaHome 'libs\kafka_*.jar') -ErrorAction SilentlyContinue | Select-Object -First 1)) { Write-Host 'PASS Kafka files found' }
+else { $missing.Add('Kafka 3.9.2 binary: https://archive.apache.org/dist/kafka/3.9.2/ (extract it and set KAFKA_HOME)') }
+if ($java -and (Test-Path -LiteralPath $java)) { Write-Host 'PASS Java executable found (version compatibility not verified)' }
+else { $missing.Add('Java 17: https://adoptium.net/temurin/releases/ (install and set JAVA_HOME)') }
+if ($missing.Count -gt 0) {
+    Write-Host ''
+    Write-Host 'Install or fix these prerequisites:' -ForegroundColor Yellow
+    foreach ($item in $missing) { Write-Host "  - $item" }
+    Fail 'Prerequisites are incomplete. See the installation guide in the launcher, then close and reopen the launcher and check again.'
+}
 if ($CheckOnly) { Write-Host 'Prerequisite check complete. No database or accounts were changed.'; return }
 
 $connectionCheck = Sql 'master' "SET NOCOUNT ON; SELECT 1;"

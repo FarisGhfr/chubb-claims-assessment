@@ -8,6 +8,8 @@ A local demonstration of a country-scoped insurance claims workflow. A tenant ad
 - SQL Server and `sqlcmd`, or another way to execute the SQL script. The script requires permission to create schemas and tables in a new dedicated database.
 - Windows PowerShell 5.1 or PowerShell 7. The integration test script requires PowerShell 7.
 
+If a prerequisite is missing, select **Installation guide** in the launcher or open [the prerequisite guide](docs/prerequisites.html) for official downloads and Windows instructions. The check reports all detected missing components together. Installers may require administrator rights and internet access; after installation, close and reopen the launcher so it picks up updated environment variables. The check detects files and executable versions where stated; SQL Server connectivity is tested during setup.
+
 On Windows, double-click [launch.cmd](launch.cmd) to open the local launcher. Stop any existing frontend for this project before setup, because npm must replace its dependencies. Select **Check prerequisites**, then **Run one-time setup**. Setup opens a separate window: save the generated admin passwords before closing it. Once setup succeeds, use **Start all services** and **Open application**. The launcher shows API, frontend and Kafka ports and has individual start, stop and log controls. It only stops processes it started; closing it stops those processes. Port indicators check connectivity, not service identity or full health.
 
 Kafka is part of the standard setup. Install the Kafka and Java prerequisites described below, then run the prerequisite check and setup. Kafka does not need to be running for either step. Start it from the launcher before using asynchronous notifications.

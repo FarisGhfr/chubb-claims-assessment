@@ -22,7 +22,7 @@ builder.Services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
 builder.Services.AddScoped<IClaimReadStore, ClaimReadStore>();
 builder.Services.AddScoped<IClaimSubmissionSessionFactory, ClaimSubmissionSessionFactory>();
 builder.Services.AddScoped<IClaimActionSessionFactory, ClaimActionSessionFactory>();
-builder.Services.AddScoped<IClaimantProvisioner, ClaimantProvisioner>();
+builder.Services.AddScoped<IAccountProvisioner, AccountProvisioner>();
 builder.Services.AddControllers();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {

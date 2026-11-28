@@ -7,6 +7,7 @@ namespace Claims.Application.Claims;
 
 public sealed record GetTenantFieldsQuery(CurrentUser User) : IRequest<Outcome>;
 public sealed record GetOfficersQuery(CurrentUser User) : IRequest<Outcome>;
+public sealed record GetClaimantsQuery(CurrentUser User) : IRequest<Outcome>;
 public sealed record ListClaimsQuery(CurrentUser User, ClaimListFilter Filter) : IRequest<Outcome>;
 public sealed record ClaimDetailsQuery(CurrentUser User, Guid Id) : IRequest<Outcome>;
 public sealed record ClaimSummaryQuery(CurrentUser User) : IRequest<Outcome>;
@@ -17,7 +18,11 @@ public sealed class GetTenantFieldsHandler(IClaimReadStore store) : IRequestHand
 }
 public sealed class GetOfficersHandler(IClaimReadStore store) : IRequestHandler<GetOfficersQuery, Outcome>
 {
-    public async Task<Outcome> Handle(GetOfficersQuery q, CancellationToken ct) => q.User.Role == "Officer" ? Outcome.Ok(await store.Officers(q.User.TenantId, ct)) : Outcome.Forbidden();
+    public async Task<Outcome> Handle(GetOfficersQuery q, CancellationToken ct) => q.User.Role is "Officer" or "Admin" ? Outcome.Ok(await store.Officers(q.User.TenantId, ct)) : Outcome.Forbidden();
+}
+public sealed class GetClaimantsHandler(IClaimReadStore store) : IRequestHandler<GetClaimantsQuery, Outcome>
+{
+    public async Task<Outcome> Handle(GetClaimantsQuery q, CancellationToken ct) => q.User.Role == "Admin" ? Outcome.Ok(await store.Claimants(q.User.TenantId, ct)) : Outcome.Forbidden();
 }
 public sealed class ListClaimsHandler(IClaimReadStore store) : IRequestHandler<ListClaimsQuery, Outcome>
 {
@@ -47,5 +52,5 @@ public sealed class ClaimDetailsHandler(IClaimReadStore store) : IRequestHandler
 }
 public sealed class ClaimSummaryHandler(IClaimReadStore store) : IRequestHandler<ClaimSummaryQuery, Outcome>
 {
-    public async Task<Outcome> Handle(ClaimSummaryQuery q, CancellationToken ct) => q.User.Role == "Officer" ? Outcome.Ok(await store.Summary(q.User.TenantId, ct)) : Outcome.Forbidden();
+    public async Task<Outcome> Handle(ClaimSummaryQuery q, CancellationToken ct) => q.User.Role is "Officer" or "Admin" ? Outcome.Ok(await store.Summary(q.User.TenantId, ct)) : Outcome.Forbidden();
 }

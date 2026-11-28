@@ -4,7 +4,7 @@ BEGIN TRANSACTION;
 IF SCHEMA_ID(N'shared') IS NULL EXEC(N'CREATE SCHEMA [shared]');
 IF OBJECT_ID(N'shared.Tenants', N'U') IS NOT NULL THROW 50000, 'Initial schema already exists; use versioned migrations.', 1;
 CREATE TABLE shared.Tenants (Id uniqueidentifier NOT NULL PRIMARY KEY, Name nvarchar(100) NOT NULL, [Schema] nvarchar(2) NOT NULL UNIQUE);
-CREATE TABLE shared.Users (Id uniqueidentifier NOT NULL PRIMARY KEY, TenantId uniqueidentifier NOT NULL REFERENCES shared.Tenants(Id), Username nvarchar(200) NOT NULL, NormalizedUsername nvarchar(200) NOT NULL, PasswordHash nvarchar(500) NOT NULL, [Role] nvarchar(30) NOT NULL, MustChangePassword bit NOT NULL, TokenVersion int NOT NULL, IsActive bit NOT NULL, CONSTRAINT UQ_UserTenant UNIQUE(TenantId, NormalizedUsername), CONSTRAINT CK_UserRole CHECK ([Role] IN ('Officer', 'Claimant')));
+CREATE TABLE shared.Users (Id uniqueidentifier NOT NULL PRIMARY KEY, TenantId uniqueidentifier NOT NULL REFERENCES shared.Tenants(Id), Username nvarchar(200) NOT NULL, NormalizedUsername nvarchar(200) NOT NULL, PasswordHash nvarchar(500) NOT NULL, [Role] nvarchar(30) NOT NULL, MustChangePassword bit NOT NULL, TokenVersion int NOT NULL, IsActive bit NOT NULL, CONSTRAINT UQ_UserTenant UNIQUE(TenantId, NormalizedUsername), CONSTRAINT CK_UserRole CHECK ([Role] IN ('Admin', 'Officer', 'Claimant')));
 INSERT INTO shared.Tenants (Id,Name,[Schema]) VALUES (NEWID(),'Malaysia','my'), (NEWID(),'Singapore','sg'), (NEWID(),'Cambodia','kh'), (NEWID(),'Indonesia','id'), (NEWID(),'Philippines','ph'), (NEWID(),'Thailand','th');
 DECLARE @schema sysname, @sql nvarchar(max);
 DECLARE tenants CURSOR LOCAL FAST_FORWARD FOR SELECT [Schema] FROM shared.Tenants;

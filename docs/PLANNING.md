@@ -46,9 +46,9 @@ stateDiagram-v2
 ## Claimant onboarding
 
 - Identity records and tenant membership in a shared schema; tenant-specific claimant profiles and claims in the tenant schema.
-- An officer creates claimants only within their tenant. Generate a strong temporary password, display it once, and assume the officer provides credentials outside the system. No email flow initially.
+- A tenant admin creates claimants only within their tenant. Generate a strong temporary password, display it once, and assume the admin provides credentials outside the system. No email flow initially. The user explicitly corrected the earlier officer-maintenance decision.
 - Force a password change before the claimant may use claim endpoints, enforced by the backend. Store only salted password hashes using ASP.NET Core Identity's proven password-hashing implementation; never log credentials.
-- Create one development demo officer per tenant through local setup. Officer administration is future work. Keep demo credentials out of production.
+- Create one development admin per tenant through local setup. An admin can create officers and claimants in their tenant. Keep demo credentials out of production.
 
 ## Open design and implementation questions
 
@@ -86,3 +86,10 @@ stateDiagram-v2
 - Added `docs/WALKTHROUGH.md` for the candidate's demo and discussion. Local `ChubbClaims` has six tenant schemas but no demo accounts; run the documented setup utility to create officers and capture their one-time passwords.
 - Corrected README signing-key generation for Windows PowerShell 5.1 after the user encountered a missing static overload; the integration test script separately requires PowerShell 7.
 - Fixed a zoneless Angular rendering issue where delayed API responses did not update the screen or re-enable controls. Added delayed success and error rendering tests; user-facing confirmation of the fix is still needed.
+
+## Navigation and account roles — 28 November 2026
+
+- User requested a more complete interface with Dashboard, Claimants, and Settings, and added a tenant Admin role. User corrected the earlier agreement: officers do not maintain claimants. Only admins may list or create claimant accounts and create officers; officers handle claims in their own tenant; claimants handle their own claims.
+- Setup creates one admin per tenant, preserving pre-existing officers. Admin sees tenant-wide aggregate counts but cannot open or decide officer claims. Settings allows a signed-in user to change their own password.
+- Added a non-destructive `002_admin_role.sql` migration and checked it twice against a disposable database with an existing account. Before applying it to the local development database, backed up and verified `ChubbClaims`; the six existing officer accounts remained present afterward. No development admin was provisioned automatically; setup shows one-time passwords to the user.
+- Verification: 21 backend tests, 11 frontend tests, frontend build, and SQL integration checks passed, including Admin-only claimant maintenance and normal password changes. Test databases were removed. The login page was visually checked; authenticated pages still need a hands-on browser check. The user-run API must be restarted to load the new backend.

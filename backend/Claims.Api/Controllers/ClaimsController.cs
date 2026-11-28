@@ -18,6 +18,6 @@ public sealed class ClaimsController(IMediator mediator) : ApiControllerBase
     public async Task<IActionResult> Details(Guid id, CancellationToken ct) => Respond(await mediator.Send(new ClaimDetailsQuery(Identity, id), ct));
     [HttpPost("{id:guid}/action"), Authorize(Roles = "Officer")]
     public async Task<IActionResult> Action(Guid id, ClaimActionRequest request, CancellationToken ct) => Respond(await mediator.Send(new PerformClaimActionCommand(Identity, id, request), ct));
-    [HttpGet("summary"), Authorize(Roles = "Officer")]
+    [HttpGet("summary"), Authorize(Roles = "Officer,Admin")]
     public async Task<IActionResult> Summary(CancellationToken ct) => Respond(await mediator.Send(new ClaimSummaryQuery(Identity), ct));
 }

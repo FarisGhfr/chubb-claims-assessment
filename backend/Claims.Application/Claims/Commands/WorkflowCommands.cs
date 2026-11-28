@@ -5,16 +5,27 @@ using MediatR;
 namespace Claims.Application.Claims;
 
 public sealed record CreateClaimantCommand(CurrentUser User, CreateClaimantRequest Request) : IRequest<Outcome>;
+public sealed record CreateOfficerCommand(CurrentUser User, CreateOfficerRequest Request) : IRequest<Outcome>;
 public sealed record SubmitClaimWorkflowCommand(CurrentUser User, SubmitClaimRequest Request) : IRequest<Outcome>;
 public sealed record PerformClaimActionCommand(CurrentUser User, Guid Id, ClaimActionRequest Request) : IRequest<Outcome>;
 
-public sealed class CreateClaimantHandler(IClaimantProvisioner provisioner) : IRequestHandler<CreateClaimantCommand, Outcome>
+public sealed class CreateClaimantHandler(IAccountProvisioner provisioner) : IRequestHandler<CreateClaimantCommand, Outcome>
 {
     public async Task<Outcome> Handle(CreateClaimantCommand c, CancellationToken ct)
     {
-        if (c.User.Role != "Officer") return Outcome.Forbidden();
+        if (c.User.Role != "Admin") return Outcome.Forbidden();
         if (string.IsNullOrWhiteSpace(c.Request.Username) || c.Request.Username.Trim().Length > 200 || string.IsNullOrWhiteSpace(c.Request.Name) || c.Request.Name.Trim().Length > 200) return Outcome.Invalid("Name and username are required (maximum 200 characters).");
         var created = await provisioner.Create(c.User, c.Request.Username.Trim(), c.Request.Name.Trim(), ct);
+        return created is null ? Outcome.Conflict("Username already exists in this tenant.") : Outcome.Ok(created);
+    }
+}
+public sealed class CreateOfficerHandler(IAccountProvisioner provisioner) : IRequestHandler<CreateOfficerCommand, Outcome>
+{
+    public async Task<Outcome> Handle(CreateOfficerCommand c, CancellationToken ct)
+    {
+        if (c.User.Role != "Admin") return Outcome.Forbidden();
+        if (string.IsNullOrWhiteSpace(c.Request.Username) || c.Request.Username.Trim().Length > 200) return Outcome.Invalid("Username is required (maximum 200 characters).");
+        var created = await provisioner.CreateOfficer(c.User, c.Request.Username.Trim(), ct);
         return created is null ? Outcome.Conflict("Username already exists in this tenant.") : Outcome.Ok(created);
     }
 }

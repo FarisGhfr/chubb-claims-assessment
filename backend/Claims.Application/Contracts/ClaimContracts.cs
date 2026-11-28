@@ -7,6 +7,7 @@ public sealed record CurrentUser(Guid UserId, Guid TenantId, string Role);
 public sealed record SubmitClaimRequest(ClaimType Type, string PolicyNumber, DateOnly IncidentDate, string Description, decimal EstimatedLoss, string Currency, JsonElement ExtensionData);
 public sealed record ClaimActionRequest(string Action, string Version, Guid? OfficerId, decimal? Amount, string? Note);
 public sealed record CreateClaimantRequest(string Username, string Name);
+public sealed record CreateOfficerRequest(string Username);
 public sealed record ClaimListFilter(int? Page, int? PageSize, string? Status, Guid? OfficerId, bool? Unassigned, string? Sort);
 
 // Application outcomes contain no dependency on ASP.NET HTTP types.

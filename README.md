@@ -1,6 +1,6 @@
 # Claims workspace assessment
 
-A local demonstration of a country-scoped insurance claims workflow. An officer creates a claimant; the claimant signs in, changes the temporary password, and submits a claim; an officer reviews and decides it. This is an assessment prototype, not a production deployment.
+A local demonstration of a country-scoped insurance claims workflow. A tenant admin creates officers and claimants; a claimant signs in, changes the temporary password, and submits a claim; an officer reviews and decides it. This is an assessment prototype, not a production deployment.
 
 ## Prerequisites
 
@@ -16,7 +16,7 @@ $env:PATH = "$env:LOCALAPPDATA\ChubbAssessment\dotnet;$env:PATH"
 
 ## Database and demo accounts
 
-Create a **new, empty** database named `ChubbClaims`, then execute `database/001_initial.sql` against it. The script refuses to overwrite an existing initial schema. On the development machine this has already been done; do not run it again against the existing database.
+Create a **new, empty** database named `ChubbClaims`, then execute `database/001_initial.sql` against it. The script refuses to overwrite an existing initial schema. On the development machine this has already been done; do not run it again against the existing database. If upgrading a database created by the earlier two-role version, back it up and run `database/002_admin_role.sql` once against that database. The migration is safe to rerun.
 
 For a fresh setup, the following uses Windows Authentication. Replace the server if necessary; do not run against an existing database.
 
@@ -25,7 +25,7 @@ sqlcmd -S localhost -E -C -b -Q "CREATE DATABASE [ChubbClaims]"
 sqlcmd -S localhost -E -C -b -d ChubbClaims -i database/001_initial.sql
 ```
 
-Create the six development officer accounts once. This prints each randomly generated temporary password **only once**; handle them securely and do not commit them. Each officer is required to change their password on first sign-in.
+Create the six development admin accounts once. This prints each randomly generated temporary password **only once**; handle them securely and do not commit them. Each admin is required to change their password on first sign-in. Existing officer accounts are preserved.
 
 ```powershell
 $env:CLAIMS_SETUP_CONNECTION = 'Server=localhost;Database=ChubbClaims;Integrated Security=true;TrustServerCertificate=true'
@@ -33,7 +33,7 @@ dotnet run --project backend/Claims.Setup
 Remove-Item Env:CLAIMS_SETUP_CONNECTION
 ```
 
-If an officer named `officer` already exists in a tenant, setup skips it and cannot recover its password. Reset and account recovery are not implemented.
+If an active admin named `admin` already exists in a tenant, setup skips it and cannot recover its password. An inactive or non-admin account with that username must be resolved before setup. Reset and account recovery are not implemented.
 
 ## Run the application
 
@@ -59,11 +59,11 @@ npm ci
 npm start
 ```
 
-Open `http://localhost:4200`. Select the country and sign in as its seeded officer. The API's development OpenAPI document is at `http://localhost:5080/openapi/v1.json`. The Angular API URL and CORS origin are currently hard-coded for local development.
+Open `http://localhost:4200`. Select the country and sign in as its seeded admin. After changing the temporary password and signing in again, the admin can create officer and claimant accounts; each changes their generated temporary password on first sign-in. The API's development OpenAPI document is at `http://localhost:5080/openapi/v1.json`. The Angular API URL and CORS origin are currently hard-coded for local development.
 
 ## Design and security
 
-- SQL Server has shared identity/tenant tables and separate country schemas. The tenant is taken from a validated token and resolved through the shared database, not a request parameter. Officers are limited to their tenant; claimants are restricted to their own claims.
+- SQL Server has shared identity/tenant tables and separate country schemas. The tenant is taken from a validated token and resolved through the shared database, not a request parameter. Admins maintain claimant and officer accounts for their own tenant, officers handle their own tenant's claims without claimant maintenance, and claimants are restricted to their own claims. Admins can view aggregate workload but do not act as officers on claims.
 - Authentication is required by default for mapped endpoints, with explicit exceptions for login, health, and development OpenAPI. Claimant claim responses omit internal actor and assignment identifiers and rowversions; claimant history omits actor identifiers. API responses have `Cache-Control: no-store`.
 - Passwords use ASP.NET Core Identity's password hasher. Temporary passwords are random; first-login change is enforced server-side. Tokens are signed, expire in 15 minutes, and are checked against the active user and a version that changes on password change. No refresh tokens are implemented. Sign-out currently clears the browser's in-memory token; it does not revoke a copied token before expiry.
 - Login and general API requests have in-process, per-IP rate limits. These are demonstrations, not a distributed defence, and require a trusted proxy strategy in deployment.

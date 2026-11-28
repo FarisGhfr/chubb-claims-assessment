@@ -20,7 +20,7 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Claims workspace');
+    expect(compiled.querySelector('h2')?.textContent).toContain('Welcome back');
   });
 
   it('renders the first-login password screen after the asynchronous login response', async () => {
@@ -37,7 +37,7 @@ describe('App', () => {
     complete({ accessToken: `header.${payload}.signature`, mustChangePassword: true });
     await new Promise(resolve => setTimeout(resolve, 0));
     await fixture.whenStable();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Change temporary password');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Set your password');
   });
 
   it('renders an asynchronous request error and re-enables sign-in', async () => {
@@ -69,6 +69,37 @@ describe('App', () => {
     expect(app.claim.description).toBe(''); expect(app.fieldAnswers).toEqual({});
     expect(app.claimant.name).toBe(''); expect(app.temporaryUsername).toBe(''); expect(app.temporaryPassword).toBe(''); expect(app.history).toEqual([]);
     expect(app.note).toBe(''); expect(app.officers).toEqual([]); expect(app.filterOfficer).toBe(''); expect(app.page).toBe(1);
+  });
+
+  it('shows claimant and officer maintenance only to admins', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.token = 'token'; app.role = 'Officer'; app.username = 'officer';
+    fixture.detectChanges();
+    const navigation = () => (fixture.nativeElement as HTMLElement).querySelector('nav')!.textContent!;
+    expect(navigation()).toContain('Dashboard'); expect(navigation()).toContain('Settings');
+    expect(navigation()).not.toContain('Claimants'); expect(navigation()).not.toContain('Officers');
+    const adminFixture = TestBed.createComponent(App);
+    adminFixture.componentInstance.token = 'token'; adminFixture.componentInstance.role = 'Admin';
+    adminFixture.detectChanges();
+    const adminNavigation = (adminFixture.nativeElement as HTMLElement).querySelector('nav')!.textContent!;
+    expect(adminNavigation).toContain('Claimants'); expect(adminNavigation).toContain('Officers');
+  });
+
+  it('uses the current password entered in settings when updating it', async () => {
+    const app = TestBed.createComponent(App).componentInstance;
+    app.token = 'token'; app.mustChange = false; app.currentPassword = 'current password'; app.newPassword = 'new password is long';
+    const request = vi.spyOn(app, 'request').mockResolvedValue(null);
+    await app.changePassword();
+    expect(request).toHaveBeenCalledWith('/api/auth/change-password', 'POST', { currentPassword: 'current password', newPassword: 'new password is long' });
+    expect(app.token).toBe('');
+  });
+
+  it('clears passwords when leaving settings', () => {
+    const app = TestBed.createComponent(App).componentInstance;
+    app.currentPassword = 'current'; app.newPassword = 'new password';
+    app.navigate('dashboard');
+    expect(app.currentPassword).toBe(''); expect(app.newPassword).toBe('');
   });
 
   it('clears a previous temporary password before attempting to create another claimant', async () => {

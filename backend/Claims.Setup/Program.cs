@@ -9,11 +9,16 @@ await using var db = new ClaimsDbContext(options, "my");
 var hasher = new PasswordHasher<AppUser>();
 foreach (var tenant in await db.Tenants.OrderBy(t => t.Name).ToListAsync())
 {
-    if (await db.Users.AnyAsync(u => u.TenantId == tenant.Id && u.NormalizedUsername == "OFFICER")) { Console.WriteLine($"{tenant.Name}: officer already exists; skipped."); continue; }
+    var existing = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.TenantId == tenant.Id && u.NormalizedUsername == "ADMIN");
+    if (existing is not null)
+    {
+        if (existing.Role != "Admin" || !existing.IsActive) throw new InvalidOperationException($"{tenant.Name}: username admin is unavailable or inactive; resolve it before running setup.");
+        Console.WriteLine($"{tenant.Name}: admin already exists; skipped."); continue;
+    }
     var password = Convert.ToBase64String(RandomNumberGenerator.GetBytes(24));
-    var user = new AppUser { Id = Guid.NewGuid(), TenantId = tenant.Id, Username = "officer", NormalizedUsername = "OFFICER", Role = "Officer", IsActive = true, MustChangePassword = true };
+    var user = new AppUser { Id = Guid.NewGuid(), TenantId = tenant.Id, Username = "admin", NormalizedUsername = "ADMIN", Role = "Admin", IsActive = true, MustChangePassword = true };
     user.PasswordHash = hasher.HashPassword(user, password);
     db.Users.Add(user); await db.SaveChangesAsync();
-    Console.WriteLine($"{tenant.Name} ({tenant.Schema}) | Username: officer | One-time temporary password: {password}");
+    Console.WriteLine($"{tenant.Name} ({tenant.Schema}) | Username: admin | One-time temporary password: {password}");
 }
-Console.WriteLine("Store these credentials securely; they will not be shown again. Each officer must change the password on first sign-in.");
+Console.WriteLine("Store these credentials securely; they will not be shown again. Each admin must change the password on first sign-in.");

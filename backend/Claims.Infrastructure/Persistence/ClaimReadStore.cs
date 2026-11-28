@@ -13,6 +13,11 @@ public sealed class ClaimReadStore(TenantDbFactory factory) : IClaimReadStore
         await using var db = await factory.Open(tenantId, ct);
         return await db.Users.AsNoTracking().Where(u => u.TenantId == tenantId && u.Role == "Officer" && u.IsActive).OrderBy(u => u.Username).Select(u => new OfficerItem(u.Id, u.Username)).ToListAsync(ct);
     }
+    public async Task<IReadOnlyList<ClaimantItem>> Claimants(Guid tenantId, CancellationToken ct)
+    {
+        await using var db = await factory.Open(tenantId, ct);
+        return await (from profile in db.Claimants.AsNoTracking() join user in db.Users.AsNoTracking() on profile.Id equals user.Id where user.TenantId == tenantId && user.Role == "Claimant" && user.IsActive orderby profile.Name select new ClaimantItem(profile.Id, user.Username, profile.Name)).ToListAsync(ct);
+    }
     public async Task<ClaimPage> List(Guid tenantId, Guid? claimantId, ClaimListFilter filter, int page, int size, CancellationToken ct)
     {
         await using var db = await factory.Open(tenantId, ct);

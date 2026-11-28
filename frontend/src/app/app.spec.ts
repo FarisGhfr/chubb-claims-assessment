@@ -164,6 +164,17 @@ describe('App', () => {
     fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('Your claim CL-1 was approved.');
   });
 
+  it('offers only other officers who are not already assigned', async () => {
+    const fixture = TestBed.createComponent(App); const app = fixture.componentInstance;
+    app.token = 'token'; app.role = 'Officer'; app.currentUserId = 'self';
+    app.officers = [{ id: 'self', username: 'Me' }, { id: 'assigned', username: 'Assigned' }, { id: 'other', username: 'Other' }];
+    app.selected = { id: 'claim', status: 0, assignedOfficerId: 'assigned', extensionData: '{}' } as any;
+    fixture.detectChanges();
+    expect(app.assignableOfficers().map(o => o.username)).toEqual(['Other']);
+    const request = vi.spyOn(app, 'request'); app.officerId = 'self'; await app.action('assign');
+    expect(request).not.toHaveBeenCalled(); expect(app.message).toBe('Choose another available officer.');
+  });
+
   it('clears the session and asks for sign-in when an authenticated request returns 401', async () => {
     const app = TestBed.createComponent(App).componentInstance;
     app.token = 'expired-token'; app.claim.description = 'Private incident';

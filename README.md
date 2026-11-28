@@ -6,7 +6,7 @@ A local demonstration of a country-scoped insurance claims workflow. An officer 
 
 - .NET 10 SDK; Node.js compatible with Angular 22 and npm.
 - SQL Server and `sqlcmd`, or another way to execute the SQL script. The script requires permission to create schemas and tables in a new dedicated database.
-- Windows PowerShell 7 for the examples below. On this development machine the SDK is also at `$env:LOCALAPPDATA\ChubbAssessment\dotnet\dotnet.exe`.
+- Windows PowerShell 5.1 or PowerShell 7 for the startup examples below. The integration test script requires PowerShell 7. On this development machine the SDK is also at `$env:LOCALAPPDATA\ChubbAssessment\dotnet\dotnet.exe`.
 
 If `dotnet` is not on the PATH on this development machine, run the following in each PowerShell terminal before the commands below:
 
@@ -41,7 +41,11 @@ In an API terminal, set a connection string and signing key through environment 
 
 ```powershell
 $env:ConnectionStrings__Claims = 'Server=localhost;Database=ChubbClaims;Integrated Security=true;TrustServerCertificate=true'
-$env:Jwt__SigningKey = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+$keyBytes = New-Object byte[] 48
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($keyBytes)
+$rng.Dispose()
+$env:Jwt__SigningKey = [Convert]::ToBase64String($keyBytes)
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:ASPNETCORE_URLS = 'http://localhost:5080'
 dotnet run --no-launch-profile --project backend/Claims.Api
@@ -70,7 +74,7 @@ Open `http://localhost:4200`. Select the country and sign in as its seeded offic
 
 ## Tests and known gaps
 
-Run `dotnet test ChubbClaims.slnx`, `npm test -- --watch=false` in `frontend`, and `npm run build`. `backend/Claims.Tests/integration.ps1` creates a uniquely named SQL Server test database, tests the API, and removes the database in a `finally` block, including when a test fails. It uses Windows Authentication and `localhost`. If cleanup fails, the script reports the database name for manual removal.
+Run `dotnet test ChubbClaims.slnx`, `npm test -- --watch=false` in `frontend`, and `npm run build`. Run `backend/Claims.Tests/integration.ps1` in PowerShell 7; it creates a uniquely named SQL Server test database, tests the API, and removes the database in a `finally` block, including when a test fails. It uses Windows Authentication and `localhost`. If cleanup fails, the script reports the database name for manual removal.
 
 Important remaining work includes robust migration orchestration across tenant schemas; exhaustive tenant isolation, assignment-concurrency, rate-limit and authorization tests; a production identity provider, HTTPS, secure configuration, account recovery and account-level lockout; deployment and monitoring; and a full accessibility and independent security review. The local login performs dummy hash verification for unknown accounts to reduce one timing signal, but this does not eliminate all timing differences. Schema separation does not by itself provide independent database security: all requests currently use one database connection identity. Validate the supplied assumptions with the business before production.
 

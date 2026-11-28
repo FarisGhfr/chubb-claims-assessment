@@ -52,5 +52,6 @@
 - Found that signing out previously cleared the token but retained claim details, names, filters and notes in the Angular component. Updated sign-out and expired-session handling to clear that state, and disabled repeated UI actions during requests. Added focused frontend tests.
 - Improved the demo flow by associating the one-time claimant password with its username, clearing it before another creation attempt, and resetting the claim form after submission. A failed list refresh after successful submission now reports that the claim was submitted, reducing confusion about retrying.
 - Prepared a walkthrough guide covering setup, a realistic demo, architecture, evidence and limitations. The local development database contained no demo accounts; no accounts or passwords were created during this review.
+- User reported that the README signing-key command failed in Windows PowerShell 5.1. Replaced it with a compatible cryptographic random-number generator pattern and clarified that the separate integration test script needs PowerShell 7.
 
 This journal records the discussion so far. Continue adding requests, accepted suggestions, challenges, overrides, and reasons as development progresses; the user remains responsible for reviewing the submitted work.

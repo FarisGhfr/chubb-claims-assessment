@@ -49,7 +49,7 @@ Delivery is **at least once**, not exactly once. If Kafka is unavailable, claim 
 
 ## Setup and verification
 
-Run `setup.ps1` from the project root on Windows to check prerequisites and initialize a fresh database and tenant admins. It prints one-time passwords only when accounts are created. The [README](README.md) contains the command, optional Kafka configuration and test instructions. [database/001_initial.sql](database/001_initial.sql) is the single script for a fresh database; `database/migrations/` contains historical upgrades for existing installations.
+Run `setup.ps1` from the project root on Windows to check prerequisites and initialize a fresh database and tenant admins. It prints one-time passwords only when accounts are created. The [README](README.md) contains the command, Kafka setup and test instructions. [database/001_initial.sql](database/001_initial.sql) is the single script for a fresh database; `database/migrations/` contains historical upgrades for existing installations.
 
 The project has backend and frontend unit tests, plus API integration tests against disposable SQL databases. The Kafka integration tests have exercised message delivery, retry after a topic became available, duplicate-message deduplication and tenant isolation. Test resources are cleaned up. The [walkthrough guide](docs/WALKTHROUGH.md) and [AI working journal](docs/AI_WORKING_JOURNAL.md) record the demo and development decisions.
 
@@ -59,4 +59,4 @@ Requesting additional information, email delivery, payment processing, comprehen
 
 ## Reviewer launcher
 
-On Windows, `launch.cmd` opens a local control window for prerequisite checks, one-time setup, API, frontend and optional Kafka. Setup displays generated admin passwords in a separate window. Service status is based on the process started by the launcher and whether its local port is open; an occupied port alone does not identify a service. The launcher only stops processes it started. Kafka and Java must be installed separately if Kafka is used.
+On Windows, `launch.cmd` opens a local control window for prerequisite checks, one-time setup, API, frontend and Kafka. Setup displays generated admin passwords in a separate window. Service status is based on the process started by the launcher and whether its local port is open; an occupied port alone does not identify a service. The launcher only stops processes it started. Kafka and Java must be installed separately.

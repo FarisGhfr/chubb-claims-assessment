@@ -8,9 +8,9 @@ A local demonstration of a country-scoped insurance claims workflow. A tenant ad
 - SQL Server and `sqlcmd`, or another way to execute the SQL script. The script requires permission to create schemas and tables in a new dedicated database.
 - Windows PowerShell 5.1 or PowerShell 7. The integration test script requires PowerShell 7.
 
-On Windows, double-click [launch.cmd](launch.cmd) to open the local launcher. Select **Check prerequisites**, then **Run one-time setup**. Setup opens a separate window: save the generated admin passwords before closing it. Once setup succeeds, use **Start selected services** and **Open application**. The launcher shows API, frontend and Kafka ports and has individual start, stop and log controls. It only stops processes it started; closing it stops those processes. Port indicators check connectivity, not service identity or full health.
+On Windows, double-click [launch.cmd](launch.cmd) to open the local launcher. Stop any existing frontend for this project before setup, because npm must replace its dependencies. Select **Check prerequisites**, then **Run one-time setup**. Setup opens a separate window: save the generated admin passwords before closing it. Once setup succeeds, use **Start all services** and **Open application**. The launcher shows API, frontend and Kafka ports and has individual start, stop and log controls. It only stops processes it started; closing it stops those processes. Port indicators check connectivity, not service identity or full health.
 
-Kafka is optional. To enable it, install the Kafka and Java prerequisites described below, select **Enable Kafka for the API**, and run the prerequisite check and setup. Kafka does not need to be running for either step. Start Kafka from the launcher before using asynchronous notifications.
+Kafka is part of the standard setup. Install the Kafka and Java prerequisites described below, then run the prerequisite check and setup. Kafka does not need to be running for either step. Start it from the launcher before using asynchronous notifications.
 
 Alternatively, from the project root run the one-time setup in a terminal:
 
@@ -20,7 +20,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 
 The script checks the SDK, supported Node.js and npm, `sqlcmd`, SQL Server connectivity and the optional local Kafka endpoint. It restores packages, builds the frontend, creates a **new** `ChubbClaims` database using [one SQL script](database/001_initial.sql), and creates the six tenant admins. It shows generated passwords once; save them securely. It prints the exact commands to start the API and frontend when it finishes.
 
-If `ChubbClaims` already exists and has the expected schema, setup leaves it and its accounts unchanged; existing passwords cannot be recovered. Add `-SeedAdmins` to create missing admin accounts in a compatible existing database without resetting existing ones. An incompatible existing database is refused. For a different Windows-authenticated SQL Server instance or a different fresh database name, pass `-SqlServer 'SERVER\INSTANCE' -Database 'ClaimsDemo'`. Use `-CheckOnly` to inspect prerequisites without installing packages or changing the database. `-EnableKafka` checks for local Kafka files and a Java executable and prints an API start command with Kafka enabled. The port status is informational and does not verify broker identity. SQL Server credentials and non-Windows operating systems are not supported by the setup script.
+If `ChubbClaims` already exists and has the expected schema, setup leaves it and its accounts unchanged; existing passwords cannot be recovered. Add `-SeedAdmins` to create missing admin accounts in a compatible existing database without resetting existing ones. An incompatible existing database is refused. For a different Windows-authenticated SQL Server instance or a different fresh database name, pass `-SqlServer 'SERVER\INSTANCE' -Database 'ClaimsDemo'`. Use `-CheckOnly` to inspect prerequisites without installing packages or changing the database. Setup checks for local Kafka files and a Java executable. The port status is informational and does not verify broker identity. SQL Server credentials and non-Windows operating systems are not supported by the setup script.
 
 For an older existing database, back it up and apply the applicable scripts under `database/migrations/` manually; the one-time setup does not upgrade existing databases. The initial SQL file is not intended to run against an existing schema.
 
@@ -42,7 +42,7 @@ Each local API launch generates a fresh signing key in memory, so existing sessi
 
 ## Start local Kafka
 
-Kafka is used for asynchronous in-app claim-submission notifications. It is **optional for local startup**: if it is disabled or unavailable, claims still submit and their outbox events remain pending for a later retry. Notifications appear once Kafka is enabled and the consumer processes them. This project does not send email.
+Kafka is used for asynchronous in-app claim-submission notifications. If it is unavailable, claims still submit and their outbox events remain pending for a later retry. Notifications appear once Kafka is running and the consumer processes them. This project does not send email.
 
 For this Windows development machine, Apache Kafka 3.9.2 has been extracted under `%LOCALAPPDATA%\ChubbAssessment\kafka_2.13-3.9.2`; the script can use the Java runtime bundled with Android Studio. In a separate PowerShell terminal from the project root run:
 
@@ -52,7 +52,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-kafka-lo
 
 Keep that terminal open. The broker listens only on `127.0.0.1:9092`, and Ctrl+C stops it. Its persistent development data is under `%LOCALAPPDATA%\ChubbAssessment\kafka-local`. On another machine, install a compatible Java runtime and download the [official Apache Kafka 3.9.2 binary](https://archive.apache.org/dist/kafka/3.9.2/), then set `KAFKA_HOME` and `JAVA_HOME` before running the script. This single-node Windows setup is for demonstration; during testing, deleting a topic caused the Windows broker to stop because it could not rename its log files. Use a supported, secured broker environment for production.
 
-When Kafka is running, start the API with the `-EnableKafka` switch; it defaults to disabled. If Kafka becomes unavailable, claim events remain in the outbox until delivery can resume.
+The local API startup script enables Kafka automatically. If Kafka becomes unavailable, claim events remain in the outbox until delivery can resume.
 
 ## Design and security
 

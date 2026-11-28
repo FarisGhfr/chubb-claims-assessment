@@ -34,6 +34,7 @@ internal sealed class ClaimSubmissionSession(ClaimsDbContext db, IDbContextTrans
     {
         db.Claims.Add(claim);
         db.Audit.Add(new AuditEntry { Id = Guid.NewGuid(), ClaimId = audit.ClaimId, ActorId = audit.ActorId, Action = audit.Action, PreviousOfficerId = audit.PreviousOfficerId, NewOfficerId = audit.NewOfficerId, At = audit.At });
+        db.ClaimEventOutbox.Add(new ClaimEventOutbox { Id = Guid.NewGuid(), TenantId = tenantId, ClaimId = claim.Id, RecipientId = claim.ClaimantId, ClaimReference = claim.Reference, OccurredAt = audit.At });
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
     }
     public async ValueTask DisposeAsync() { await tx.DisposeAsync(); await db.DisposeAsync(); }

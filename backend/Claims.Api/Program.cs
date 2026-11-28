@@ -3,6 +3,8 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Claims.Application.Abstractions;
 using Claims.Application.Authentication;
+using Claims.Application.Notifications;
+using Claims.Api.Messaging;
 using Claims.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -23,6 +25,14 @@ builder.Services.AddScoped<IClaimReadStore, ClaimReadStore>();
 builder.Services.AddScoped<IClaimSubmissionSessionFactory, ClaimSubmissionSessionFactory>();
 builder.Services.AddScoped<IClaimActionSessionFactory, ClaimActionSessionFactory>();
 builder.Services.AddScoped<IAccountProvisioner, AccountProvisioner>();
+builder.Services.AddSingleton<ClaimEventStore>();
+builder.Services.AddSingleton<INotificationReader>(sp => sp.GetRequiredService<ClaimEventStore>());
+builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
+if (builder.Configuration.GetValue<bool>("Kafka:Enabled"))
+{
+    builder.Services.AddHostedService<OutboxPublisher>();
+    builder.Services.AddHostedService<NotificationConsumer>();
+}
 builder.Services.AddControllers();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {

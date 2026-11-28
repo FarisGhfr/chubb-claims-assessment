@@ -15,3 +15,5 @@ public sealed class AppUser
 }
 public sealed class Claimant { public Guid Id { get; set; } public string Name { get; set; } = ""; }
 public sealed class AuditEntry { public Guid Id { get; set; } public Guid ClaimId { get; set; } public Guid ActorId { get; set; } public string Action { get; set; } = ""; public Guid? PreviousOfficerId { get; set; } public Guid? NewOfficerId { get; set; } public DateTimeOffset At { get; set; } }
+public sealed class ClaimEventOutbox { public Guid Id { get; set; } public Guid TenantId { get; set; } public Guid ClaimId { get; set; } public Guid RecipientId { get; set; } public string ClaimReference { get; set; } = ""; public DateTimeOffset OccurredAt { get; set; } public DateTimeOffset? PublishedAt { get; set; } }
+public sealed class ClaimNotification { public Guid EventId { get; set; } public Guid TenantId { get; set; } public Guid RecipientId { get; set; } public Guid ClaimId { get; set; } public string ClaimReference { get; set; } = ""; public DateTimeOffset CreatedAt { get; set; } }

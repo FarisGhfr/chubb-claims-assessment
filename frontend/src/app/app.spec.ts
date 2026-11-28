@@ -62,13 +62,33 @@ describe('App', () => {
     app.token = 'token'; app.role = 'Officer'; app.username = 'officer';
     app.claim.description = 'Private incident'; app.fieldAnswers = { phoneNumber: '+60123456789' };
     app.claimant = { username: 'claimant', name: 'Claimant name' }; app.temporaryUsername = 'claimant'; app.temporaryPassword = 'temporary';
-    app.history = [{ actorId: 'officer-id' }]; app.note = 'Private decision'; app.filterOfficer = 'officer-id';
+    app.history = [{ actorId: 'officer-id' }]; app.notifications = [{ eventId: 'event', claimId: 'claim', claimReference: 'private', createdAt: '' }]; app.note = 'Private decision'; app.filterOfficer = 'officer-id';
     app.officers = [{ id: 'officer-id', username: 'officer' }]; app.status = 'Approved'; app.page = 2;
     app.logout();
     expect(app.token).toBe(''); expect(app.username).toBe(''); expect(app.role).toBe('');
     expect(app.claim.description).toBe(''); expect(app.fieldAnswers).toEqual({});
-    expect(app.claimant.name).toBe(''); expect(app.temporaryUsername).toBe(''); expect(app.temporaryPassword).toBe(''); expect(app.history).toEqual([]);
+    expect(app.claimant.name).toBe(''); expect(app.temporaryUsername).toBe(''); expect(app.temporaryPassword).toBe(''); expect(app.history).toEqual([]); expect(app.notifications).toEqual([]);
     expect(app.note).toBe(''); expect(app.officers).toEqual([]); expect(app.filterOfficer).toBe(''); expect(app.page).toBe(1);
+  });
+
+  it('polls notifications for claimants and stops when they sign out', async () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = TestBed.createComponent(App); const app = fixture.componentInstance;
+      const payload = btoa(JSON.stringify({ role: 'Claimant' })).replace(/=/g, '');
+      const request = vi.spyOn(app, 'request').mockImplementation(async (path) => {
+        if (path === '/api/auth/login') return { accessToken: `header.${payload}.signature`, mustChangePassword: false };
+        if (path.startsWith('/api/claims')) return { items: [], total: 0 };
+        return [];
+      });
+      await app.login();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(request.mock.calls.filter(call => call[0] === '/api/notifications')).toHaveLength(2);
+      app.logout();
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(request.mock.calls.filter(call => call[0] === '/api/notifications')).toHaveLength(2);
+      fixture.destroy();
+    } finally { vi.useRealTimers(); }
   });
 
   it('shows claimant and officer maintenance only to admins', async () => {

@@ -23,6 +23,40 @@ describe('App', () => {
     expect(compiled.querySelector('h1')?.textContent).toContain('Claims workspace');
   });
 
+  it('renders the first-login password screen after the asynchronous login response', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const app = fixture.componentInstance;
+    app.username = 'officer'; app.password = 'temporary';
+    const payload = btoa(JSON.stringify({ role: 'Officer' })).replace(/=/g, '');
+    let complete!: (value: unknown) => void;
+    vi.spyOn(app, 'request').mockReturnValue(new Promise(resolve => { complete = resolve; }));
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!.click();
+    await fixture.whenStable();
+    complete({ accessToken: `header.${payload}.signature`, mustChangePassword: true });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Change temporary password');
+  });
+
+  it('renders an asynchronous request error and re-enables sign-in', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    let fail!: (reason: Error) => void;
+    vi.spyOn(fixture.componentInstance, 'request').mockReturnValue(new Promise((_, reject) => { fail = reject; }));
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')!;
+    button.click();
+    await fixture.whenStable();
+    expect(button.disabled).toBe(true);
+    fail(new Error('Sign-in failed.'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sign-in failed.');
+    expect(button.disabled).toBe(false);
+  });
+
   it('clears sensitive and tenant-specific state when signing out', () => {
     const app = TestBed.createComponent(App).componentInstance;
     app.token = 'token'; app.role = 'Officer'; app.username = 'officer';

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -6,6 +6,7 @@ type Item = { id: string; reference: string; status: number; type: number; polic
 
 @Component({ selector: 'app-root', imports: [CommonModule, FormsModule], templateUrl: './app.html', styleUrl: './app.css' })
 export class App {
+  private readonly changeDetector = inject(ChangeDetectorRef);
   country = 'my'; username = ''; password = ''; newPassword = ''; token = ''; role = ''; mustChange = false; message = ''; busy = false;
   claim = { type: 0, policyNumber: '', incidentDate: '', description: '', estimatedLoss: 0, currency: 'MYR', phoneNumber: '', incidentLocation: '' };
   claimant = { username: '', name: '' }; temporaryUsername = ''; temporaryPassword = ''; items: Item[] = []; summary: any = null; page = 1; total = 0; status = ''; unassigned = false; sort = 'newest';
@@ -18,7 +19,7 @@ export class App {
     if (!response.ok) { if (response.status === 401 && this.token && path !== '/api/auth/change-password') { this.logout(); throw new Error('Your session has expired. Please sign in again.'); } let error = `Request failed (${response.status})`; try { const data = await response.json(); error = data.error || error; } catch {} throw new Error(error); }
     return response.status === 204 ? null : response.json();
   }
-  async run(action: () => Promise<void>) { this.message = ''; this.busy = true; try { await action(); } catch (e) { this.message = e instanceof Error ? e.message : 'Request failed'; } finally { this.busy = false; } }
+  async run(action: () => Promise<void>) { this.message = ''; this.busy = true; try { await action(); } catch (e) { this.message = e instanceof Error ? e.message : 'Request failed'; } finally { this.busy = false; this.changeDetector.markForCheck(); } }
   login() { return this.run(async () => { const result = await this.request('/api/auth/login', 'POST', { country: this.country, username: this.username, password: this.password }); this.token = result.accessToken; this.mustChange = result.mustChangePassword; const payload = JSON.parse(atob(this.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); this.role = payload.role; if (!this.mustChange) { this.password = ''; await this.load(); } }); }
   changePassword() { return this.run(async () => { await this.request('/api/auth/change-password', 'POST', { currentPassword: this.password, newPassword: this.newPassword }); this.logout(); this.message = 'Password changed. Please sign in again.'; }); }
   logout() {

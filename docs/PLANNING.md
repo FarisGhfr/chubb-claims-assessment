@@ -85,3 +85,4 @@ stateDiagram-v2
 - The claimant creation screen labels one-time credentials with the username, clears old credentials on a new attempt, and the claim form resets after successful submission. If the subsequent list refresh fails, the UI still reports that submission succeeded.
 - Added `docs/WALKTHROUGH.md` for the candidate's demo and discussion. Local `ChubbClaims` has six tenant schemas but no demo accounts; run the documented setup utility to create officers and capture their one-time passwords.
 - Corrected README signing-key generation for Windows PowerShell 5.1 after the user encountered a missing static overload; the integration test script separately requires PowerShell 7.
+- Fixed a zoneless Angular rendering issue where delayed API responses did not update the screen or re-enable controls. Added delayed success and error rendering tests; user-facing confirmation of the fix is still needed.

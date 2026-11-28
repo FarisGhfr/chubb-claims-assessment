@@ -2,39 +2,43 @@
 
 A local demonstration of a country-scoped insurance claims workflow. A tenant admin creates officers and claimants; a claimant signs in, changes the temporary password, and submits a claim; an officer reviews and decides it. This is an assessment prototype, not a production deployment.
 
-## Prerequisites
+## Quick setup for reviewers
 
 - .NET 10 SDK; Node.js compatible with Angular 22 and npm.
 - SQL Server and `sqlcmd`, or another way to execute the SQL script. The script requires permission to create schemas and tables in a new dedicated database.
-- Windows PowerShell 5.1 or PowerShell 7 for the startup examples below. The integration test script requires PowerShell 7. On this development machine the SDK is also at `$env:LOCALAPPDATA\ChubbAssessment\dotnet\dotnet.exe`.
+- Windows PowerShell 5.1 or PowerShell 7. The integration test script requires PowerShell 7.
 
-If `dotnet` is not on the PATH on this development machine, run the following in each PowerShell terminal before the commands below:
+On Windows, double-click [launch.cmd](launch.cmd) to open the local launcher. Select **Check prerequisites**, then **Run one-time setup**. Setup opens a separate window: save the generated admin passwords before closing it. Once setup succeeds, use **Start selected services** and **Open application**. The launcher shows API, frontend and Kafka ports and has individual start, stop and log controls. It only stops processes it started; closing it stops those processes. Port indicators check connectivity, not service identity or full health.
 
-```powershell
-$env:PATH = "$env:LOCALAPPDATA\ChubbAssessment\dotnet;$env:PATH"
-```
+Kafka is optional. To enable it, install the Kafka and Java prerequisites described below, start Kafka from the launcher, select **Enable Kafka for the API**, then start the API. Enable Kafka before running the prerequisite check only when the broker is already listening.
 
-## Database and demo accounts
-
-Create a **new, empty** database named `ChubbClaims`, then execute `database/001_initial.sql` and `database/003_claim_events.sql` against it. The initial script refuses to overwrite an existing schema. On the development machine both have already been applied; do not rerun the initial script against the existing database. If upgrading a database created by the earlier two-role version, back it up and run `database/002_admin_role.sql` and `database/003_claim_events.sql`. Both upgrades are safe to rerun.
-
-For a fresh setup, the following uses Windows Authentication. Replace the server if necessary; do not run against an existing database.
+Alternatively, from the project root run the one-time setup in a terminal:
 
 ```powershell
-sqlcmd -S localhost -E -C -b -Q "CREATE DATABASE [ChubbClaims]"
-sqlcmd -S localhost -E -C -b -d ChubbClaims -i database/001_initial.sql
-sqlcmd -S localhost -E -C -b -d ChubbClaims -i database/003_claim_events.sql
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-Create the six development admin accounts once. This prints each randomly generated temporary password **only once**; handle them securely and do not commit them. Each admin is required to change their password on first sign-in. Existing officer accounts are preserved.
+The script checks the SDK, supported Node.js and npm, `sqlcmd`, SQL Server connectivity and the optional local Kafka endpoint. It restores packages, builds the frontend, creates a **new** `ChubbClaims` database using [one SQL script](database/001_initial.sql), and creates the six tenant admins. It shows generated passwords once; save them securely. It prints the exact commands to start the API and frontend when it finishes.
+
+If `ChubbClaims` already exists and has the expected schema, setup leaves it and its accounts unchanged; existing passwords cannot be recovered. Add `-SeedAdmins` to create missing admin accounts in a compatible existing database without resetting existing ones. An incompatible existing database is refused. For a different Windows-authenticated SQL Server instance or a different fresh database name, pass `-SqlServer 'SERVER\INSTANCE' -Database 'ClaimsDemo'`. Use `-CheckOnly` to inspect prerequisites without installing packages or changing the database. Use `-EnableKafka` to require a reachable local Kafka endpoint during setup and print an API start command with Kafka enabled; it checks TCP connectivity, not broker identity. SQL Server credentials and non-Windows operating systems are not supported by the setup script.
+
+For an older existing database, back it up and apply the applicable scripts under `database/migrations/` manually; the one-time setup does not upgrade existing databases. The initial SQL file is not intended to run against an existing schema.
+
+## Start the application
+
+After setup, start the API and frontend in **separate PowerShell terminals** from the project root, and keep both open:
 
 ```powershell
-$env:CLAIMS_SETUP_CONNECTION = 'Server=localhost;Database=ChubbClaims;Integrated Security=true;TrustServerCertificate=true'
-dotnet run --project backend/Claims.Setup
-Remove-Item Env:CLAIMS_SETUP_CONNECTION
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-api.ps1
 ```
 
-If an active admin named `admin` already exists in a tenant, setup skips it and cannot recover its password. An inactive or non-admin account with that username must be resolved before setup. Reset and account recovery are not implemented.
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-ui.ps1
+```
+
+For a non-default database or server, use the API command printed by setup. Open `http://localhost:4200`, select the country and sign in as its seeded admin. Change the temporary password, then sign in again. An admin can create officer and claimant accounts, and each user changes their generated temporary password on first sign-in. The API's development OpenAPI document is at `http://localhost:5080/openapi/v1.json`. The Angular API URL and CORS origin are currently hard-coded for local development.
+
+Each local API launch generates a fresh signing key in memory, so existing sessions are invalidated on restart. The local launcher uses Windows Authentication and trusts the local SQL Server certificate; production requires a secure database connection, protected persistent secrets and HTTPS.
 
 ## Start local Kafka
 
@@ -48,33 +52,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-kafka-lo
 
 Keep that terminal open. The broker listens only on `127.0.0.1:9092`, and Ctrl+C stops it. Its persistent development data is under `%LOCALAPPDATA%\ChubbAssessment\kafka-local`. On another machine, install a compatible Java runtime and download the [official Apache Kafka 3.9.2 binary](https://archive.apache.org/dist/kafka/3.9.2/), then set `KAFKA_HOME` and `JAVA_HOME` before running the script. This single-node Windows setup is for demonstration; during testing, deleting a topic caused the Windows broker to stop because it could not rename its log files. Use a supported, secured broker environment for production.
 
-## Run the application
-
-In an API terminal, set a connection string and signing key through environment variables. This example uses Windows Authentication for local development. For a server using SQL authentication, provide its credential through a secret manager or protected environment configuration; never commit it. Use a persistent, high-entropy signing secret on a deployed instance, rotate it securely, and use HTTPS. The `TrustServerCertificate` option below is for local development only.
-
-```powershell
-$env:ConnectionStrings__Claims = 'Server=localhost;Database=ChubbClaims;Integrated Security=true;TrustServerCertificate=true'
-$keyBytes = New-Object byte[] 48
-$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-$rng.GetBytes($keyBytes)
-$rng.Dispose()
-$env:Jwt__SigningKey = [Convert]::ToBase64String($keyBytes)
-$env:ASPNETCORE_ENVIRONMENT = 'Development'
-$env:ASPNETCORE_URLS = 'http://localhost:5080'
-$env:Kafka__Enabled = 'true'
-$env:Kafka__BootstrapServers = '127.0.0.1:9092'
-dotnet run --no-launch-profile --project backend/Claims.Api
-```
-
-In a second terminal:
-
-```powershell
-cd frontend
-npm ci
-npm start
-```
-
-Open `http://localhost:4200`. Select the country and sign in as its seeded admin. After changing the temporary password and signing in again, the admin can create officer and claimant accounts; each changes their generated temporary password on first sign-in. The API's development OpenAPI document is at `http://localhost:5080/openapi/v1.json`. The Angular API URL and CORS origin are currently hard-coded for local development.
+When Kafka is running, start the API with the `-EnableKafka` switch; it defaults to disabled. If Kafka becomes unavailable, claim events remain in the outbox until delivery can resume.
 
 ## Design and security
 

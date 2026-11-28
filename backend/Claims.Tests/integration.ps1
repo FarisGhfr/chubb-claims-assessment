@@ -35,10 +35,10 @@ $createdDatabase = $true
 sqlcmd -S localhost -E -C -b -d $dbName -i database/001_initial.sql | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Database setup failed.' }
 # Recreate the previous constraint and an existing account to verify the upgrade is safe and repeatable.
-sqlcmd -S localhost -E -C -b -d $dbName -Q "ALTER TABLE shared.Users DROP CONSTRAINT CK_UserRole; ALTER TABLE shared.Users ADD CONSTRAINT CK_UserRole CHECK ([Role] IN ('Officer','Claimant')); INSERT INTO shared.Users (Id,TenantId,Username,NormalizedUsername,PasswordHash,[Role],MustChangePassword,TokenVersion,IsActive) SELECT NEWID(),Id,'legacy-check','LEGACY-CHECK','unused','Claimant',1,0,1 FROM shared.Tenants WHERE [Schema]='my';" | Out-Null
+sqlcmd -S localhost -E -C -b -d $dbName -Q "DROP TABLE shared.ClaimNotifications; DROP TABLE shared.ClaimEventOutbox; ALTER TABLE shared.Users DROP CONSTRAINT CK_UserRole; ALTER TABLE shared.Users ADD CONSTRAINT CK_UserRole CHECK ([Role] IN ('Officer','Claimant')); INSERT INTO shared.Users (Id,TenantId,Username,NormalizedUsername,PasswordHash,[Role],MustChangePassword,TokenVersion,IsActive) SELECT NEWID(),Id,'legacy-check','LEGACY-CHECK','unused','Claimant',1,0,1 FROM shared.Tenants WHERE [Schema]='my';" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Legacy migration fixture failed.' }
-for ($migrationRun = 0; $migrationRun -lt 2; $migrationRun++) { sqlcmd -S localhost -E -C -b -d $dbName -i database/002_admin_role.sql | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'Admin role migration failed.' } }
-for ($migrationRun = 0; $migrationRun -lt 2; $migrationRun++) { sqlcmd -S localhost -E -C -b -d $dbName -i database/003_claim_events.sql | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'Claim events migration failed.' } }
+for ($migrationRun = 0; $migrationRun -lt 2; $migrationRun++) { sqlcmd -S localhost -E -C -b -d $dbName -i database/migrations/002_admin_role.sql | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'Admin role migration failed.' } }
+for ($migrationRun = 0; $migrationRun -lt 2; $migrationRun++) { sqlcmd -S localhost -E -C -b -d $dbName -i database/migrations/003_claim_events.sql | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'Claim events migration failed.' } }
 $legacy = sqlcmd -S localhost -E -C -h -1 -W -d $dbName -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM shared.Users WHERE NormalizedUsername='LEGACY-CHECK' AND [Role]='Claimant'"
 if (($legacy | Out-String).Trim() -ne '1') { throw 'Admin role migration did not preserve the existing account.' }
 Write-Output 'PASS Admin role migration preserves existing accounts and can be rerun'

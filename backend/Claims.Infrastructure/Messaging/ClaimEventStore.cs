@@ -35,6 +35,6 @@ public sealed class ClaimEventStore(TenantDbFactory factory) : INotificationRead
     public async Task<IReadOnlyList<NotificationItem>> ForClaimant(Guid tenantId, Guid claimantId, CancellationToken ct)
     {
         await using var db = factory.Shared();
-        return await db.ClaimNotifications.AsNoTracking().Where(n => n.TenantId == tenantId && n.RecipientId == claimantId).OrderByDescending(n => n.CreatedAt).Take(50).Select(n => new NotificationItem(n.EventId, n.ClaimId, n.ClaimReference, n.CreatedAt)).ToListAsync(ct);
+        return await (from n in db.ClaimNotifications.AsNoTracking() join e in db.ClaimEventOutbox.AsNoTracking() on n.EventId equals e.Id where n.TenantId == tenantId && n.RecipientId == claimantId orderby n.CreatedAt descending select new NotificationItem(n.EventId, n.ClaimId, n.ClaimReference, e.EventType, n.CreatedAt)).Take(50).ToListAsync(ct);
     }
 }

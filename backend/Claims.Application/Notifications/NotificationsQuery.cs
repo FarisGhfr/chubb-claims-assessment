@@ -3,7 +3,7 @@ using MediatR;
 
 namespace Claims.Application.Notifications;
 
-public sealed record NotificationItem(Guid EventId, Guid ClaimId, string ClaimReference, DateTimeOffset CreatedAt);
+public sealed record NotificationItem(Guid EventId, Guid ClaimId, string ClaimReference, string EventType, DateTimeOffset CreatedAt);
 public interface INotificationReader
 {
     Task<IReadOnlyList<NotificationItem>> ForClaimant(Guid tenantId, Guid claimantId, CancellationToken ct);

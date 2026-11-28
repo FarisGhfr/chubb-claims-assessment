@@ -62,7 +62,7 @@ describe('App', () => {
     app.token = 'token'; app.role = 'Officer'; app.username = 'officer';
     app.claim.description = 'Private incident'; app.fieldAnswers = { phoneNumber: '+60123456789' };
     app.claimant = { username: 'claimant', name: 'Claimant name' }; app.temporaryUsername = 'claimant'; app.temporaryPassword = 'temporary';
-    app.history = [{ actorId: 'officer-id' }]; app.notifications = [{ eventId: 'event', claimId: 'claim', claimReference: 'private', createdAt: '' }]; app.note = 'Private decision'; app.filterOfficer = 'officer-id';
+    app.history = [{ actorId: 'officer-id' }]; app.notifications = [{ eventId: 'event', claimId: 'claim', claimReference: 'private', eventType: 'Submitted', createdAt: '' }]; app.note = 'Private decision'; app.filterOfficer = 'officer-id';
     app.officers = [{ id: 'officer-id', username: 'officer' }]; app.status = 'Approved'; app.page = 2;
     app.logout();
     expect(app.token).toBe(''); expect(app.username).toBe(''); expect(app.role).toBe('');
@@ -156,6 +156,12 @@ describe('App', () => {
     const app = TestBed.createComponent(App).componentInstance;
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 400, json: async () => ({ errors: { IncidentDate: ['Incident date is required.'] } }) }));
     try { await expect(app.request('/api/claims')).rejects.toThrow('Incident date is required.'); } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('shows the decision type for claimant notifications', () => {
+    const fixture = TestBed.createComponent(App); const app = fixture.componentInstance;
+    app.token = 'token'; app.role = 'Claimant'; app.notifications = [{ eventId: 'event', claimId: 'claim', claimReference: 'CL-1', eventType: 'Approved', createdAt: '2026-01-01' }];
+    fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('Your claim CL-1 was approved.');
   });
 
   it('clears the session and asks for sign-in when an authenticated request returns 401', async () => {

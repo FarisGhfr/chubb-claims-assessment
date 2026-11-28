@@ -21,6 +21,8 @@ internal sealed class ClaimActionSession(ClaimsDbContext db, Guid tenantId) : IC
     {
         db.Entry(claim).Property(c => c.Version).OriginalValue = expectedVersion;
         db.Audit.Add(new AuditEntry { Id = Guid.NewGuid(), ClaimId = audit.ClaimId, ActorId = audit.ActorId, Action = audit.Action, PreviousOfficerId = audit.PreviousOfficerId, NewOfficerId = audit.NewOfficerId, At = audit.At });
+        if (audit.Action is "Approved" or "Rejected")
+            db.ClaimEventOutbox.Add(new ClaimEventOutbox { Id = Guid.NewGuid(), TenantId = tenantId, ClaimId = claim.Id, RecipientId = claim.ClaimantId, ClaimReference = claim.Reference, EventType = audit.Action, OccurredAt = audit.At });
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { throw new ClaimChangedException(); }
     }

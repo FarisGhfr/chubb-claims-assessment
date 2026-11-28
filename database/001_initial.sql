@@ -11,6 +11,7 @@ CREATE TABLE shared.ClaimEventOutbox (
     ClaimId uniqueidentifier NOT NULL,
     RecipientId uniqueidentifier NOT NULL REFERENCES shared.Users(Id),
     ClaimReference nvarchar(40) NOT NULL,
+    EventType nvarchar(20) NOT NULL CONSTRAINT DF_ClaimEventOutbox_EventType DEFAULT N'Submitted',
     OccurredAt datetimeoffset NOT NULL,
     PublishedAt datetimeoffset NULL
 );

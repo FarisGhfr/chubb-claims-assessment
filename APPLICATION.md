@@ -5,7 +5,7 @@ Claims Workspace is a local full-stack prototype for reporting and managing moto
 ## Features
 
 - **Tenant administrator:** creates and views officers and claimants within their own market and sees aggregate workload and estimated exposure. Temporary credentials are generated and must be changed on first sign-in.
-- **Claimant:** submits a claim, views only their own claims and decisions, and sees an in-app submission notification when Kafka processing is enabled.
+- **Claimant:** submits a claim, views only their own claims and decisions, and sees in-app submission, approval and rejection notifications when Kafka processing is enabled.
 - **Claims officer:** views the tenant workload, filters, sorts and pages through claims, starts review, assigns or reassigns open claims, and approves or rejects them. Rejection requires a reason; approval records a settlement amount but does not make a payment.
 - **Common controls:** country selection at sign-in, password change in Settings, role-specific navigation, claim activity history, stale-update protection, and tenant-specific fields. Malaysia additionally requires a phone number and incident location.
 

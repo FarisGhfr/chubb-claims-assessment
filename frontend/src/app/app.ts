@@ -14,7 +14,7 @@ export class App implements OnDestroy {
   claimant = { username: '', name: '' }; officer = { username: '' }; temporaryUsername = ''; temporaryPassword = ''; items: Item[] = []; summary: any = null; page = 1; total = 0; status = ''; unassigned = false; sort = 'newest';
   tenantFields: string[] = []; fieldAnswers: Record<string, string> = {};
   claimErrors: Record<string, string> = {};
-  notifications: { eventId: string; claimId: string; claimReference: string; createdAt: string }[] = [];
+  notifications: { eventId: string; claimId: string; claimReference: string; eventType: string; createdAt: string }[] = [];
   selected: Item | null = null; history: any[] = []; note = ''; amount = 0; officerId = ''; filterOfficer = ''; officers: { id: string; username: string }[] = []; claimants: { id: string; username: string; name: string }[] = [];
   countries = [{ code: 'my', name: 'Malaysia' }, { code: 'sg', name: 'Singapore' }, { code: 'kh', name: 'Cambodia' }, { code: 'id', name: 'Indonesia' }, { code: 'ph', name: 'Philippines' }, { code: 'th', name: 'Thailand' }];
   statuses = ['Submitted', 'In review', 'Approved', 'Rejected'];

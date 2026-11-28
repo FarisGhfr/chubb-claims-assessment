@@ -44,7 +44,7 @@ Each local API launch generates a fresh signing key in memory, so existing sessi
 
 ## Start local Kafka
 
-Kafka is used for asynchronous in-app claim-submission notifications. If it is unavailable, claims still submit and their outbox events remain pending for a later retry. Notifications appear once Kafka is running and the consumer processes them. This project does not send email.
+Kafka is used for asynchronous in-app notifications when a claim is submitted, approved or rejected. If it is unavailable, claim actions still succeed and their outbox events remain pending for a later retry. Notifications appear once Kafka is running and the consumer processes them. This project does not send email.
 
 For this Windows development machine, Apache Kafka 3.9.2 has been extracted under `%LOCALAPPDATA%\ChubbAssessment\kafka_2.13-3.9.2`; the script can use the Java runtime bundled with Android Studio. In a separate PowerShell terminal from the project root run:
 
@@ -76,6 +76,6 @@ To include a real Kafka delivery and duplicate-message test, start a dedicated t
 
 Important remaining work includes robust migration orchestration across tenant schemas; exhaustive tenant isolation, assignment-concurrency, rate-limit and authorization tests; a production identity provider, HTTPS, secure configuration, account recovery and account-level lockout; deployment and monitoring; and a full accessibility and independent security review. Kafka's local broker is plaintext and unauthenticated; production requires TLS, authentication, topic ACLs, suitable retention, monitoring, and a retry/dead-letter strategy. Publishing is at-least-once, not exactly-once; notifications are deduplicated by event ID. With Kafka disabled the outbox grows until the worker is enabled and processes it. The local login performs dummy hash verification for unknown accounts to reduce one timing signal, but this does not eliminate all timing differences. Schema separation does not by itself provide independent database security: all requests currently use one database connection identity. Validate the supplied assumptions with the business before production.
 
-The assessment brief also describes requesting additional information. That feature, external email, and settlement payment are not implemented. REST supports the synchronous operations; Kafka handles asynchronous claim-submission notifications.
+The assessment brief also describes requesting additional information. That feature, external email, and settlement payment are not implemented. REST supports the synchronous operations; Kafka handles asynchronous claim notifications.
 
 See [the walkthrough guide](docs/WALKTHROUGH.md), [planning record](docs/PLANNING.md), and [AI working journal](docs/AI_WORKING_JOURNAL.md) for the demonstration, decisions and trade-offs.

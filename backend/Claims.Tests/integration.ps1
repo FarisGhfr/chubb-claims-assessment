@@ -39,6 +39,7 @@ sqlcmd -S localhost -E -C -b -d $dbName -Q "DROP TABLE shared.ClaimNotifications
 if ($LASTEXITCODE -ne 0) { throw 'Legacy migration fixture failed.' }
 for ($migrationRun = 0; $migrationRun -lt 2; $migrationRun++) { sqlcmd -S localhost -E -C -b -d $dbName -i database/migrations/002_admin_role.sql | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'Admin role migration failed.' } }
 for ($migrationRun = 0; $migrationRun -lt 2; $migrationRun++) { sqlcmd -S localhost -E -C -b -d $dbName -i database/migrations/003_claim_events.sql | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'Claim events migration failed.' } }
+for ($migrationRun = 0; $migrationRun -lt 2; $migrationRun++) { sqlcmd -S localhost -E -C -b -d $dbName -i database/migrations/004_claim_decision_notifications.sql | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'Decision notifications migration failed.' } }
 $legacy = sqlcmd -S localhost -E -C -h -1 -W -d $dbName -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM shared.Users WHERE NormalizedUsername='LEGACY-CHECK' AND [Role]='Claimant'"
 if (($legacy | Out-String).Trim() -ne '1') { throw 'Admin role migration did not preserve the existing account.' }
 Write-Output 'PASS Admin role migration preserves existing accounts and can be rerun'
@@ -159,6 +160,16 @@ function Expect($response, [int]$status, [string]$description) { if ($response.S
     $review = Call-Api "/api/claims/$($claim.Data.id)/action" 'POST' @{action='review';version=$version} $my.Data.accessToken; Expect $review 200 'Officer starts review'
     $stale = Call-Api "/api/claims/$($claim.Data.id)/action" 'POST' @{action='review';version=$version} $my.Data.accessToken; Expect $stale 409 'Stale claim update rejected'
     $decision = Call-Api "/api/claims/$($claim.Data.id)/action" 'POST' @{action='approve';version=$review.Data.version;amount=800;note='Approved'} $my.Data.accessToken; Expect $decision 200 'Officer approves claim'
+    $decisionEvents = sqlcmd -S localhost -E -C -h -1 -W -d $dbName -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM shared.ClaimEventOutbox WHERE ClaimId='$claimId' AND EventType='Approved'"
+    if (($decisionEvents | Out-String).Trim() -ne '1') { throw 'Approval event was not saved to the outbox.' }
+    if (-not $env:CLAIMS_TEST_KAFKA_BOOTSTRAP) {
+    sqlcmd -S localhost -E -C -b -d $dbName -Q "DELETE FROM shared.ClaimEventOutbox WHERE ClaimId='$claimId' AND EventType='Approved'" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not prepare historical decision migration test.' }
+    for ($migrationRun = 0; $migrationRun -lt 2; $migrationRun++) { sqlcmd -S localhost -E -C -b -d $dbName -i database/migrations/004_claim_decision_notifications.sql | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'Decision backfill failed.' } }
+    $decisionEvents = sqlcmd -S localhost -E -C -h -1 -W -d $dbName -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM shared.ClaimEventOutbox WHERE ClaimId='$claimId' AND EventType='Approved'"
+    if (($decisionEvents | Out-String).Trim() -ne '1') { throw 'Decision backfill was missing or duplicated.' }
+    Write-Output 'PASS Historical decision backfill is idempotent'
+    }
     $summary = Call-Api '/api/claims/summary' 'GET' $null $my.Data.accessToken; Expect $summary 200 'Tenant workload summary'
     $visible = Call-Api "/api/claims/$($claim.Data.id)" 'GET' $null $claimant.Data.accessToken; Expect $visible 200 'Owner can view claim'
     foreach ($internalField in @('assignedOfficerId','decidedBy','version','claimantId')) { if ($internalField -in $visible.Data.claim.PSObject.Properties.Name) { throw "Claimant detail exposed $internalField." } }
